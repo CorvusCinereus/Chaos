@@ -14,7 +14,7 @@
 <main class="container">
   {#if windowLabel === "main"}
     <Agent></Agent>
-  {:else}
+  {:else if windowLabel === "pet"}
     <Pet></Pet>
   {/if}
 </main>
