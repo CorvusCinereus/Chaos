@@ -2,7 +2,11 @@
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
   "description": "Capability for the main window",
-  "windows": ["main", "pet", "pet_panel"],
+  "windows": [
+    "main",
+    "pet",
+    "pet_panel"
+  ],
   "permissions": [
     "core:default",
     "core:window:allow-close",
@@ -10,6 +14,8 @@
     "core:window:allow-hide",
     "core:window:allow-show",
     "core:window:allow-set-position",
-    "opener:default"
+    "opener:default",
+    "dialog:default",
+    "store:default"
   ]
 }

@@ -1,6 +1,10 @@
 <script lang="ts">
+    import { listen } from "@tauri-apps/api/event";
   import { getAllWindows, getCurrentWindow, PhysicalPosition, Window } from "@tauri-apps/api/window";
   import { onMount } from "svelte";
+
+  let gif = $state("/chaos/gif/normal.gif");
+  let unlisten: (() => void) | null = null;
 
   let window = getCurrentWindow();
   let petPanelWindow: Window | null = null;
@@ -18,6 +22,8 @@
         ),
       );
       await petPanelWindow?.show();
+    } else {
+      await petPanelWindow?.hide();
     }
   }
 
@@ -31,11 +37,15 @@
 
   onMount(async () => {
     petPanelWindow = (await getAllWindows()).find((w) => w.label === "pet_panel")??null;
+
+    unlisten = await listen<string>("change_gif", (e) => {
+      gif = e.payload;
+    });
   });
 </script>
 
 <div>
-  <img class="pet_gif" src="/chaos/gif/normal.gif" alt="" draggable="false" onmousedown={onPetMouseDown} oncontextmenu={onPetContextMenu}>
+  <img class="pet_gif" src={gif} alt="" draggable="false" onmousedown={onPetMouseDown} oncontextmenu={onPetContextMenu}>
 </div>
 
 <style>
