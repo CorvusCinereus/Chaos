@@ -3,6 +3,7 @@
   import { onMount } from "svelte";
   import Pet from "./Pet.svelte";
   import Agent from "./Agent.svelte";
+  import PetPanel from "./PetPanel.svelte";
 
   let windowLabel = $state("");
 
@@ -14,6 +15,8 @@
 <main class="container">
   {#if windowLabel === "main"}
     <Agent></Agent>
+  {:else if windowLabel === "pet_panel"}
+    <PetPanel></PetPanel>
   {:else if windowLabel === "pet"}
     <Pet></Pet>
   {/if}

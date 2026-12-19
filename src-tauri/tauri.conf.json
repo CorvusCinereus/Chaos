@@ -26,7 +26,19 @@
         "alwaysOnTop": true,
         "skipTaskbar": true,
         "shadow": false,
+        "resizable": false,
+        "zoomHotkeysEnabled": false,
         "transparent": true,
+        "decorations": false
+      },
+      {
+        "label": "pet_panel",
+        "title": "Pet Panel",
+        "width": 300,
+        "height": 600,
+        "alwaysOnTop": true,
+        "skipTaskbar": true,
+        "shadow": false,
         "decorations": false
       }
     ],
