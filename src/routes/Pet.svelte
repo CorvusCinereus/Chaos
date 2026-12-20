@@ -3,8 +3,7 @@
   import { getAllWindows, getCurrentWindow, PhysicalPosition, Window } from "@tauri-apps/api/window";
   import { onMount } from "svelte";
 
-  let gif = $state("/chaos/gif/normal.gif");
-  let unlisten: (() => void) | null = null;
+  let gif = $state("/chaos/gif/happy.gif");
 
   let window = getCurrentWindow();
   let petPanelWindow: Window | null = null;
@@ -38,8 +37,12 @@
   onMount(async () => {
     petPanelWindow = (await getAllWindows()).find((w) => w.label === "pet_panel")??null;
 
-    unlisten = await listen<string>("change_gif", (e) => {
+    await listen<string>("change_gif", (e) => {
       gif = e.payload;
+    });
+
+    await listen("music_finished", () => {
+      gif = "/chaos/gif/normal.gif";
     });
   });
 </script>
