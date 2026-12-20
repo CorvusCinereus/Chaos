@@ -1,7 +1,7 @@
 <script lang="ts">
   import { invoke } from "@tauri-apps/api/core";
   import { emit, listen } from "@tauri-apps/api/event";
-    import { resolveResource } from "@tauri-apps/api/path";
+  import { resolveResource } from "@tauri-apps/api/path";
   import { getCurrentWindow, getAllWindows, Window } from "@tauri-apps/api/window";
   import { message, open } from "@tauri-apps/plugin-dialog";
   import { onMount } from "svelte";

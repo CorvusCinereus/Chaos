@@ -1,7 +1,8 @@
 <script lang="ts">
-    import { listen } from "@tauri-apps/api/event";
+  import { listen } from "@tauri-apps/api/event";
   import { getAllWindows, getCurrentWindow, PhysicalPosition, Window } from "@tauri-apps/api/window";
-  import { onMount } from "svelte";
+  import { restoreStateCurrent, saveWindowState, StateFlags } from "@tauri-apps/plugin-window-state";
+  import { onDestroy, onMount } from "svelte";
 
   let gif = $state("/chaos/gif/happy.gif");
 
@@ -44,6 +45,12 @@
     await listen("music_finished", () => {
       gif = "/chaos/gif/normal.gif";
     });
+
+    await restoreStateCurrent(StateFlags.ALL);
+  });
+
+  onDestroy(async () => {
+    await saveWindowState(StateFlags.ALL);
   });
 </script>
 
