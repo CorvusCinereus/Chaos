@@ -24,6 +24,7 @@
         const res = await invoke<string>("play_audio", {file});
         if (res) {
           await message(res, "Error");
+          await emit("change_gif", "/chaos/gif/embarrassed.gif");
         } else {
           playing = true;
           emit("change_gif", "/chaos/gif/sing.gif");
@@ -43,7 +44,6 @@
     const index = await invoke<number>("get_rand", {min: 1, max: 15});
     switch (index) { 
       case 1:
-      case 3:
       case 5:
         await emit("change_gif", "/chaos/gif/drink.gif");
         break;
@@ -53,6 +53,9 @@
         break;
       case 13:
         await emit("change_gif", "/chaos/gif/angry.gif");
+        break;
+      case 3:
+        await emit("change_gif", "/chaos/gif/worry.gif");
         break;
       default:
         await emit("change_gif", "/chaos/gif/magic.gif");
@@ -92,9 +95,9 @@
     <button onclick={onInteract}>互动</button>
     <button onclick={onSendGift}>送礼物</button>
   {/if}
-  <button onclick={sing}>{playing ? "停止" : "唱歌"}</button>
-  <button onclick={() => {getCurrentWindow().hide()}}>关闭面板</button>
-  <button onclick={onExit}>退出桌宠</button>
+  <button class={playing ? "" : "stop_btn"} onclick={sing}>{playing ? "停止" : "唱歌"}</button>
+  <button class="close" onclick={() => {getCurrentWindow().hide()}}>关闭面板</button>
+  <button class="exit" onclick={onExit}>退出桌宠</button>
 </div>
 
 <style>

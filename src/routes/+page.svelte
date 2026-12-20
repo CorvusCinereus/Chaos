@@ -12,12 +12,10 @@
   });
 </script>
 
-<main class="container">
-  {#if windowLabel === "main"}
-    <Agent></Agent>
-  {:else if windowLabel === "pet_panel"}
-    <PetPanel></PetPanel>
-  {:else if windowLabel === "pet"}
-    <Pet></Pet>
-  {/if}
-</main>
+{#if windowLabel === "main"}
+  <Agent></Agent>
+{:else if windowLabel === "pet_panel"}
+  <PetPanel></PetPanel>
+{:else if windowLabel === "pet"}
+  <Pet></Pet>
+{/if}
