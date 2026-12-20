@@ -13,7 +13,7 @@
 
   async function onPetContextMenu(e: MouseEvent) {
     e.preventDefault();
-    
+
     if (!await (petPanelWindow?.isVisible())) {
       const petPos = await window.innerPosition();
       const panelSize = await petPanelWindow?.innerSize();

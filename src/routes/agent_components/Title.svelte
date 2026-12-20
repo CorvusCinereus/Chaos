@@ -4,7 +4,7 @@
 
   const window = getCurrentWindow();
   let maximized = $state(false);
-  
+
   onMount(async () => {
     maximized = await window.isMaximized();
     await window.onResized(async () => {
@@ -13,10 +13,10 @@
   });
 </script>
 
-<div class="row" oncontextmenu={(e) => e.preventDefault()}>
+<div class="row">
   <img class="app-icon" src="/icons/app-icon.png" alt="" draggable="false" />
-  <span>Chaos</span>
-  <div class="drag-area" onmousedown={(e) => {e.preventDefault(); window.startDragging();}} oncontextmenu={(e) => e.preventDefault()}></div>
+  <span onmousedown={(e) => {e.preventDefault()}}>Chaos</span>
+  <div class="drag-area" onmousedown={(e) => {e.preventDefault(); window.startDragging();}}></div>
   <div class="controls">
     <button class="icon-btn" onclick={() => window.minimize()}>
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
