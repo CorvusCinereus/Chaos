@@ -40,11 +40,30 @@
   }
 
   async function onInteract() {
-    const index = await invoke("get_rand", {min: 1, max: 15});
+    const index = await invoke<number>("get_rand", {min: 1, max: 15});
+    switch (index) { 
+      case 1:
+      case 3:
+      case 5:
+        await emit("change_gif", "/chaos/gif/drink.gif");
+        break;
+      case 7:
+      case 9:
+        await emit("change_gif", "/chaos/gif/money.gif");
+        break;
+      case 13:
+        await emit("change_gif", "/chaos/gif/angry.gif");
+        break;
+      default:
+        await emit("change_gif", "/chaos/gif/magic.gif");
+        break;
+    }
     const file = await resolveResource(`assets/audio/General Greeting ${index}.ogg`);
     await invoke("play_audio", {file});
 
     playing = true;
+
+    await getCurrentWindow().hide();
   }
 
   async function onSendGift() {
@@ -53,6 +72,8 @@
     await invoke("play_audio", {file});
 
     playing = true;
+
+    await getCurrentWindow().hide();
   }
 
   onMount(async () => {
@@ -61,9 +82,6 @@
     await listen("music_finished", () => {
       playing = false;
     });
-
-    const file = await resolveResource(`assets/audio/greet${await invoke("get_rand", {min: 1, max: 2})}.ogg`);
-    await invoke("play_audio", {file});
 
     await getCurrentWindow().hide();
   });

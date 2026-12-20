@@ -1,5 +1,7 @@
 <script lang="ts">
+  import { invoke } from "@tauri-apps/api/core";
   import { listen } from "@tauri-apps/api/event";
+  import { resolveResource } from "@tauri-apps/api/path";
   import { getAllWindows, getCurrentWindow, PhysicalPosition, Window } from "@tauri-apps/api/window";
   import { restoreStateCurrent, saveWindowState, StateFlags } from "@tauri-apps/plugin-window-state";
   import { onDestroy, onMount } from "svelte";
@@ -39,12 +41,17 @@
     petPanelWindow = (await getAllWindows()).find((w) => w.label === "pet_panel")??null;
 
     await listen<string>("change_gif", (e) => {
-      gif = e.payload;
+      if (gif !== "/chaos/gif/sing.gif") {
+        gif = e.payload;
+      }
     });
 
     await listen("music_finished", () => {
       gif = "/chaos/gif/normal.gif";
     });
+
+    const file = await resolveResource(`assets/audio/greet${await invoke("get_rand", {min: 1, max: 2})}.ogg`);
+    await invoke("play_audio", {file});
 
     await restoreStateCurrent(StateFlags.ALL);
   });
