@@ -11,6 +11,7 @@ use tauri::{AppHandle, Emitter, State};
 #[derive(Default)]
 pub struct MusicState {
     tx: Option<Sender<()>>,
+    playing: bool,
 }
 
 #[tauri::command]
@@ -20,6 +21,12 @@ pub fn play_audio(
     file: &str,
 ) -> Result<(), String> {
     let mut state = state.lock().map_err(|e| e.to_string())?;
+    
+    if state.playing && let Some(tx) = &state.tx {
+        let _ = tx.send(());
+    }
+    state.playing = false;
+    
     let (tx, rx) = mpsc::channel();
     state.tx = Some(tx);
 
@@ -46,8 +53,9 @@ pub fn play_audio(
 
 #[tauri::command]
 pub fn stop_audio(state: State<'_, Mutex<MusicState>>) {
-    let state = state.lock().unwrap();
+    let mut state = state.lock().unwrap();
     if let Some(tx) = &state.tx {
         let _ = tx.send(());
     }
+    state.playing = false;
 }

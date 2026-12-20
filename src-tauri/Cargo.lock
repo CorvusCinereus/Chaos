@@ -517,6 +517,7 @@ dependencies = [
 name = "chaos"
 version = "0.1.0"
 dependencies = [
+ "rand",
  "reqwest",
  "rodio",
  "serde",

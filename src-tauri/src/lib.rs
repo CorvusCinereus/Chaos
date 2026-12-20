@@ -3,6 +3,11 @@ use tauri::Manager;
 
 mod audio;
 
+#[tauri::command]
+fn get_rand(min: i32, max: i32) -> i32 {
+    rand::random_range(min..=max)
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     #[cfg(target_os = "linux")]
@@ -21,7 +26,8 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .invoke_handler(tauri::generate_handler![
             audio::play_audio,
-            audio::stop_audio
+            audio::stop_audio,
+            get_rand
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

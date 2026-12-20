@@ -9,10 +9,6 @@
   let petWindow: Window | null = null;
   let playing = true;
 
-  function randomInt(min: number, max: number) {
-    return Math.floor(Math.random() * (max - min + 1)) + min;
-  }
-
   async function sing() {
     if (playing) {
       await invoke("stop_audio");
@@ -43,6 +39,22 @@
     await getCurrentWindow().close();
   }
 
+  async function onInteract() {
+    const index = await invoke("get_rand", {min: 1, max: 15});
+    const file = await resolveResource(`assets/audio/General Greeting ${index}.ogg`);
+    await invoke("play_audio", {file});
+
+    playing = true;
+  }
+
+  async function onSendGift() {
+    const file = await resolveResource(`assets/audio/gift${await invoke("get_rand", {min: 1, max: 2})}.ogg`);
+    await emit("change_gif", "/chaos/gif/drink.gif");
+    await invoke("play_audio", {file});
+
+    playing = true;
+  }
+
   onMount(async () => {
     petWindow = (await getAllWindows()).find((w) => w.label === "pet")??null;
 
@@ -50,7 +62,7 @@
       playing = false;
     });
 
-    const file = await resolveResource(`assets/audio/greet${randomInt(1, 2)}.ogg`);
+    const file = await resolveResource(`assets/audio/greet${await invoke("get_rand", {min: 1, max: 2})}.ogg`);
     await invoke("play_audio", {file});
 
     await getCurrentWindow().hide();
@@ -58,7 +70,10 @@
 </script>
 
 <div class="col">
-  <button onclick={() => emit("change_gif", "/chaos/gif/sing.gif")}>互动</button>
+  {#if !playing}
+    <button onclick={onInteract}>互动</button>
+    <button onclick={onSendGift}>送礼物</button>
+  {/if}
   <button onclick={sing}>{playing ? "停止" : "唱歌"}</button>
   <button onclick={() => {getCurrentWindow().hide()}}>关闭面板</button>
   <button onclick={onExit}>退出桌宠</button>
