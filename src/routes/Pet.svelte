@@ -2,8 +2,17 @@
   import { invoke } from "@tauri-apps/api/core";
   import { listen } from "@tauri-apps/api/event";
   import { resolveResource } from "@tauri-apps/api/path";
-  import { getAllWindows, getCurrentWindow, PhysicalPosition, Window } from "@tauri-apps/api/window";
-  import { restoreStateCurrent, saveWindowState, StateFlags } from "@tauri-apps/plugin-window-state";
+  import {
+    getAllWindows,
+    getCurrentWindow,
+    PhysicalPosition,
+    Window,
+  } from "@tauri-apps/api/window";
+  import {
+    restoreStateCurrent,
+    saveWindowState,
+    StateFlags,
+  } from "@tauri-apps/plugin-window-state";
   import { onDestroy, onMount } from "svelte";
 
   let gif = $state("/chaos/gif/hello.gif");
@@ -14,13 +23,13 @@
   async function onPetContextMenu(e: MouseEvent) {
     e.preventDefault();
 
-    if (!await (petPanelWindow?.isVisible())) {
+    if (!(await petPanelWindow?.isVisible())) {
       const petPos = await window.innerPosition();
       const panelSize = await petPanelWindow?.innerSize();
       await petPanelWindow?.setPosition(
         new PhysicalPosition(
-          petPos.x - (panelSize?.width??0),
-          petPos.y - (panelSize?.height??0),
+          petPos.x - (panelSize?.width ?? 0),
+          petPos.y - (panelSize?.height ?? 0),
         ),
       );
       await petPanelWindow?.show();
@@ -38,7 +47,15 @@
   }
 
   onMount(async () => {
-    petPanelWindow = (await getAllWindows()).find((w) => w.label === "pet_panel")??null;
+    petPanelWindow =
+      (await getAllWindows()).find((w) => w.label === "pet_panel") ?? null;
+
+    const file = await resolveResource(
+      `assets/audio/greet${await invoke("get_rand", { min: 1, max: 2 })}.ogg`,
+    );
+    await invoke("play_audio", { file });
+
+    await restoreStateCurrent(StateFlags.ALL);
 
     await listen<string>("change_gif", (e) => {
       if (gif !== "/chaos/gif/sing.gif") {
@@ -49,11 +66,6 @@
     await listen("music_finished", () => {
       gif = "/chaos/gif/normal.gif";
     });
-
-    const file = await resolveResource(`assets/audio/greet${await invoke("get_rand", {min: 1, max: 2})}.ogg`);
-    await invoke("play_audio", {file});
-
-    await restoreStateCurrent(StateFlags.ALL);
   });
 
   onDestroy(async () => {
@@ -62,7 +74,14 @@
 </script>
 
 <div>
-  <img class="pet_gif" src={gif} alt="" draggable="false" onmousedown={onPetMouseDown} oncontextmenu={onPetContextMenu}>
+  <img
+    class="pet_gif"
+    src={gif}
+    alt=""
+    draggable="false"
+    onmousedown={onPetMouseDown}
+    oncontextmenu={onPetContextMenu}
+  />
 </div>
 
 <style>

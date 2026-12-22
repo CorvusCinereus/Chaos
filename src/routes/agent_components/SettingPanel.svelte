@@ -1,16 +1,23 @@
 <script lang="ts">
   import { invoke } from "@tauri-apps/api/core";
-  import { emit } from "@tauri-apps/api/event";
+  import { emit, listen } from "@tauri-apps/api/event";
   import { getAllWindows, Window } from "@tauri-apps/api/window";
+  import { message } from "@tauri-apps/plugin-dialog";
   import { onMount } from "svelte";
 
   const { dark } = $props();
 
-  let petWindow: Window | null = null;
+  let petWindow: Window | null = $state(null);
 
   let page = $state(0);
+  let petVisible = $state(true);
 
   async function switchPet() {
+    if (petWindow === null) {
+      message("桌宠已退出", { title: "Error", kind: "error" });
+      petVisible = false;
+      return;
+    }
     if (await petWindow?.isVisible()) {
       await invoke("stop_audio");
       await petWindow?.hide();
@@ -21,6 +28,14 @@
 
   onMount(async () => {
     petWindow = (await getAllWindows()).find((w) => w.label === "pet") ?? null;
+    if (petWindow === null) {
+      petVisible = false;
+    }
+
+    await listen("close-pet", () => {
+      petVisible = false;
+      petWindow = null;
+    });
   });
 </script>
 
@@ -79,7 +94,11 @@
       <div class="setting-row">
         <span>显示桌宠</span>
         <label class="switch">
-          <input type="checkbox" onchange={switchPet} checked />
+          <input
+            type="checkbox"
+            onchange={switchPet}
+            bind:checked={petVisible}
+          />
           <span class="slider"></span>
         </label>
       </div>

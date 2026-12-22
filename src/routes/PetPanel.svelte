@@ -2,7 +2,11 @@
   import { invoke } from "@tauri-apps/api/core";
   import { emit, listen } from "@tauri-apps/api/event";
   import { resolveResource } from "@tauri-apps/api/path";
-  import { getCurrentWindow, getAllWindows, Window } from "@tauri-apps/api/window";
+  import {
+    getCurrentWindow,
+    getAllWindows,
+    Window,
+  } from "@tauri-apps/api/window";
   import { message, open } from "@tauri-apps/plugin-dialog";
   import { onMount } from "svelte";
 
@@ -19,11 +23,13 @@
       const file = await open({
         multiple: false,
         directory: false,
-        filters: [{name: "Audio Files", extensions: ["mp3", "wav", "flac", "ogg"]}]
+        filters: [
+          { name: "Audio Files", extensions: ["mp3", "wav", "flac", "ogg"] },
+        ],
       });
 
       if (file) {
-        const res = await invoke<string>("play_audio", {file});
+        const res = await invoke<string>("play_audio", { file });
         if (res) {
           await message(res, "Error");
           await emit("change_gif", "/chaos/gif/embarrassed.gif");
@@ -38,12 +44,13 @@
 
   async function onExit() {
     await invoke("stop_audio");
+    await emit("close-pet");
     await petWindow?.close();
     await getCurrentWindow().close();
   }
 
   async function onInteract() {
-    const index = await invoke<number>("get_rand", {min: 1, max: 15});
+    const index = await invoke<number>("get_rand", { min: 1, max: 15 });
     switch (index) {
       case 1:
       case 5:
@@ -63,8 +70,10 @@
         await emit("change_gif", "/chaos/gif/magic.gif");
         break;
     }
-    const file = await resolveResource(`assets/audio/General Greeting ${index}.ogg`);
-    await invoke("play_audio", {file});
+    const file = await resolveResource(
+      `assets/audio/General Greeting ${index}.ogg`,
+    );
+    await invoke("play_audio", { file });
 
     playing = true;
 
@@ -72,9 +81,11 @@
   }
 
   async function onSendGift() {
-    const file = await resolveResource(`assets/audio/gift${await invoke("get_rand", {min: 1, max: 2})}.ogg`);
+    const file = await resolveResource(
+      `assets/audio/gift${await invoke("get_rand", { min: 1, max: 2 })}.ogg`,
+    );
     await emit("change_gif", "/chaos/gif/drink.gif");
-    await invoke("play_audio", {file});
+    await invoke("play_audio", { file });
 
     playing = true;
 
@@ -82,7 +93,7 @@
   }
 
   onMount(async () => {
-    petWindow = (await getAllWindows()).find((w) => w.label === "pet")??null;
+    petWindow = (await getAllWindows()).find((w) => w.label === "pet") ?? null;
 
     await listen("music_finished", () => {
       playing = false;
@@ -103,7 +114,14 @@
     </button>
   </div>
   <div class="footer">
-    <button class="btn ghost" onclick={() => {getCurrentWindow().hide()}}>关闭面板</button>
+    <button
+      class="btn ghost"
+      onclick={() => {
+        getCurrentWindow().hide();
+      }}
+    >
+      关闭面板
+    </button>
     <button class="btn danger" onclick={onExit}>退出桌宠</button>
   </div>
 </div>
@@ -135,7 +153,14 @@
     background: var(--dsw-alias-bg-base);
     color: var(--dsw-alias-label-primary);
     border: 1px solid var(--dsw-alias-border-l1);
-    font-family: Inter, "Segoe UI", system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+    font-family:
+      Inter,
+      "Segoe UI",
+      system-ui,
+      -apple-system,
+      "PingFang SC",
+      "Microsoft YaHei",
+      sans-serif;
     font-size: 14px;
     line-height: 1.4;
     user-select: none;
