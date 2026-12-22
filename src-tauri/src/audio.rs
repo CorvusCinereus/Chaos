@@ -45,7 +45,7 @@ pub(crate) fn play_audio(
         while let Err(_) = rx.try_recv()
             && !player.empty()
         {
-            std::thread::sleep(Duration::from_secs(1));
+            std::thread::sleep(Duration::from_secs_f32(0.5));
         }
 
         let _ = app.emit("music_finished", ());
