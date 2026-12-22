@@ -1,9 +1,24 @@
 <script lang="ts">
+  import { invoke } from "@tauri-apps/api/core";
+  import { emit } from "@tauri-apps/api/event";
   import { open } from "@tauri-apps/plugin-dialog";
+  import { tick } from "svelte";
+  import type { Session } from "$lib/session";
 
-  const { session, dark = false } = $props();
+  const {
+    session = null,
+    dark = false,
+  }: {
+    session?: Session | null;
+    dark?: boolean;
+  } = $props();
+  let chatSessionID = $state("");
   let workspace = $state("");
+  let chatHistories: { role: string; content: string }[] = $state([]);
+
   let input = $state<HTMLTextAreaElement>();
+  let messagesEl = $state<HTMLDivElement>();
+  let inputContent = $state("");
 
   async function chooseWorkspace() {
     const dir = await open({ multiple: false, directory: true });
@@ -14,18 +29,70 @@
     if (!input) return;
     input.style.height = "auto";
     input.style.height = `${input.scrollHeight}px`;
+    inputContent = input.value;
   }
+
+  async function chat() {
+    const content = inputContent.trim();
+    if (!content) return;
+
+    if (!session || session.sessionID === "") {
+      const sessionName =
+        content.length > 10 ? content.substring(0, 10) : content;
+      const sessionID = await invoke<string>("generate_uuid");
+      chatSessionID = sessionID;
+      await emit("add-session", { sessionName, sessionID } satisfies Session);
+    }
+
+    chatHistories.push({ role: "user", content });
+    chatHistories.push({
+      role: "assistant",
+      content: await invoke("generate_uuid"),
+    });
+    inputContent = "";
+    if (input) {
+      input.value = "";
+      input.style.height = "";
+    }
+
+    await tick();
+    if (messagesEl) {
+      messagesEl.scrollTop = messagesEl.scrollHeight;
+    }
+
+    // TODO: chat
+  }
+
+  $effect(() => {
+    // TODO: get history
+    const sessionID = session?.sessionID ?? "";
+    if (sessionID !== chatSessionID) {
+      chatHistories = [];
+      chatSessionID = sessionID;
+    }
+  });
 </script>
 
 <div class="card background" class:dark>
-  <div class="messages"></div>
+  <div class="messages" bind:this={messagesEl}>
+    <ul>
+      {#each chatHistories as history}
+        <li>
+          {#if history.role === "user" || history.role === "assistant"}
+            <div class={history.role}>{history.content}</div>
+          {/if}
+        </li>
+      {/each}
+    </ul>
+  </div>
   <div class="card panel">
-    <textarea bind:this={input} oninput={autoResize} placeholder="随便问点什么"></textarea>
+    <textarea bind:this={input} oninput={autoResize} placeholder="随便问点什么"
+    ></textarea>
     <div class="row">
       <button class="workspace" onclick={chooseWorkspace}>
         {workspace === "" ? "未选择工作目录" : `工作目录: ${workspace}`}
       </button>
-      <button class="send">发送</button>
+      <button class="send" onclick={chat}> 发送 </button>
     </div>
   </div>
 </div>
@@ -99,7 +166,50 @@
   .messages {
     flex: 1;
     min-height: 0;
+    padding: 4px 4px 8px;
     overflow-y: auto;
+  }
+
+  .messages ul {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .messages li {
+    display: flex;
+    width: 100%;
+  }
+
+  .messages li > div {
+    max-width: min(78%, 680px);
+    padding: 10px 14px;
+    border-radius: 14px;
+    font-size: 14px;
+    line-height: 1.6;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    user-select: text;
+    -webkit-user-select: text;
+  }
+
+  .messages .user {
+    margin-left: auto;
+    background: var(--dsw-alias-brand-primary);
+    color: #ffffff;
+    border: 1px solid transparent;
+    border-bottom-right-radius: 4px;
+  }
+
+  .messages .assistant {
+    margin-right: auto;
+    background: var(--dsw-alias-bg-layer-1);
+    color: var(--dsw-alias-label-primary);
+    border: 1px solid var(--dsw-alias-border-l1);
+    border-bottom-left-radius: 4px;
   }
 
   .panel {

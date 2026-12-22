@@ -1,6 +1,9 @@
 <script lang="ts">
+  import { emit } from "@tauri-apps/api/event";
+
+  const { dark } = $props();
 </script>
 
 <div>
-  <h1>SettingPanel</h1>
+  <button onclick={() => emit("change-theme")}>Change</button>
 </div>

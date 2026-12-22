@@ -1,18 +1,32 @@
 <script lang="ts">
-  const { setPage, dark = false } = $props();
-  let sessions: string[] = $state([]);
+  import { listen } from "@tauri-apps/api/event";
+  import { onMount } from "svelte";
+  import { NEW_SESSION_NAME, type Session } from "$lib/session";
+
+  const {
+    setPage,
+    dark = false,
+  }: {
+    setPage: (page: number, session?: Session | null) => void;
+    dark?: boolean;
+  } = $props();
+  let sessions: Session[] = $state([]);
   let menuOpen = $state(false);
   let menuPos = $state({ x: 0, y: 0 });
-  let targetSession: string | null = $state(null);
+  let choosedSession: Session | null = $state(null);
+  let targetSession: Session | null = $state(null);
 
   async function newSession() {
-    if (sessions.length === 0 || sessions[sessions.length - 1] !== "新会话") {
-      sessions.push("新会话");
+    let session = sessions[sessions.length - 1];
+    if (!session || session.sessionName !== NEW_SESSION_NAME) {
+      session = { sessionName: NEW_SESSION_NAME, sessionID: "" };
+      sessions.push(session);
     }
-    setPage(0, "新会话");
+    choosedSession = sessions[sessions.length - 1];
+    setPage(0, session);
   }
 
-  async function handleContextMenu(e: MouseEvent, target: string) {
+  async function handleContextMenu(e: MouseEvent, target: Session) {
     e.preventDefault();
     e.stopPropagation();
 
@@ -22,11 +36,31 @@
   }
 
   function onMenuDelete() {
-    sessions.splice(sessions.indexOf(targetSession!), 1);
+    if (targetSession) {
+      const index = sessions.findIndex(
+        (session) => session.sessionID === targetSession!.sessionID,
+      );
+      if (index !== -1) {
+        sessions.splice(index, 1);
+      }
+    }
     targetSession = null;
     menuOpen = false;
     setPage(0);
   }
+
+  onMount(async () => {
+    await listen<Session>("add-session", (e) => {
+      const session = e.payload;
+      const last = sessions[sessions.length - 1];
+      if (last && last.sessionID === "") {
+        sessions.pop();
+      }
+      sessions.push(session);
+      choosedSession = sessions[sessions.length - 1];
+      setPage(0, session);
+    });
+  });
 </script>
 
 <div class="col sidebar" class:dark>
@@ -44,16 +78,19 @@
       会话
     </span>
     <ul>
-      {#each sessions as session}
+      {#each sessions as session (session.sessionID)}
         <li>
           <button
-            class="btn session"
+            class={session === choosedSession
+              ? "btn session choosed"
+              : "btn session"}
             onclick={() => {
+              choosedSession = session;
               setPage(0, session);
             }}
             oncontextmenu={(e) => handleContextMenu(e, session)}
           >
-            {session}
+            {session.sessionName}
           </button>
         </li>
       {:else}
@@ -165,7 +202,14 @@
     background: var(--dsw-alias-bg-layer-1);
     color: var(--dsw-alias-label-primary);
     border-right: 1px solid var(--dsw-alias-border-l1);
-    font-family: Inter, "Segoe UI", system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+    font-family:
+      Inter,
+      "Segoe UI",
+      system-ui,
+      -apple-system,
+      "PingFang SC",
+      "Microsoft YaHei",
+      sans-serif;
     font-size: 14px;
     line-height: 1.4;
     user-select: none;
@@ -284,6 +328,21 @@
     background: var(--dsw-alias-interactive-bg-active);
   }
 
+  .btn.session.choosed {
+    background: var(--dsw-alias-interactive-bg-active);
+    color: var(--dsw-alias-brand-primary);
+    font-weight: 600;
+  }
+
+  .btn.session.choosed:hover {
+    background: var(--dsw-alias-interactive-bg-active);
+    color: var(--dsw-alias-brand-primary);
+  }
+
+  .btn.session.choosed:active {
+    background: var(--dsw-alias-interactive-bg-active);
+  }
+
   .empty {
     display: flex;
     flex-direction: column;
@@ -316,7 +375,14 @@
     border: 1px solid var(--dsw-alias-border-l2);
     border-radius: 12px;
     box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
-    font-family: Inter, "Segoe UI", system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+    font-family:
+      Inter,
+      "Segoe UI",
+      system-ui,
+      -apple-system,
+      "PingFang SC",
+      "Microsoft YaHei",
+      sans-serif;
     font-size: 13px;
     user-select: none;
     -webkit-user-select: none;
@@ -333,7 +399,9 @@
     font: inherit;
     text-align: left;
     cursor: pointer;
-    transition: background-color 0.16s ease, color 0.16s ease;
+    transition:
+      background-color 0.16s ease,
+      color 0.16s ease;
     -webkit-tap-highlight-color: transparent;
   }
 

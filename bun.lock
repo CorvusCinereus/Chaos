@@ -9,6 +9,7 @@
         "@tauri-apps/plugin-dialog": "~2",
         "@tauri-apps/plugin-fs": "~2",
         "@tauri-apps/plugin-opener": "^2",
+        "@tauri-apps/plugin-sql": "~2",
         "@tauri-apps/plugin-store": "~2",
         "@tauri-apps/plugin-window-state": "~2",
       },
@@ -116,6 +117,8 @@
     "@tauri-apps/plugin-fs": ["@tauri-apps/plugin-fs@2.8.0", "https://registry.npmmirror.com/@tauri-apps/plugin-fs/-/plugin-fs-2.8.0.tgz", { "dependencies": { "@tauri-apps/api": "^2.13.0" } }, "sha512-CapOJxFvXx9hguQ0dOERgoHlpy6RwmEqafXZHWULWCkxYWSLmJOjLt5WZtyirbpMQVDWhYdHQUH4jSUoJ3oOow=="],
 
     "@tauri-apps/plugin-opener": ["@tauri-apps/plugin-opener@2.7.3", "https://registry.npmmirror.com/@tauri-apps/plugin-opener/-/plugin-opener-2.7.3.tgz", { "dependencies": { "@tauri-apps/api": "^2.12.0" } }, "sha512-Nm+v7vLBCDzYZxrmCJhpMgtPsPsKt5myMs7SMU/aBjPOmAFI1RrHfhMz7t5KlxjMOzRcelyNq1/j0pmC9SmBVA=="],
+
+    "@tauri-apps/plugin-sql": ["@tauri-apps/plugin-sql@2.7.0", "https://registry.npmmirror.com/@tauri-apps/plugin-sql/-/plugin-sql-2.7.0.tgz", { "dependencies": { "@tauri-apps/api": "^2.13.0" } }, "sha512-pq1kEWPhmC9Yxl55kUJDSNgbWa7uOl+RRjFWUNrqLIzcWfhIhQ69M9zVlIDTGSyl6Jxq5omckK7PhcHETez2Ug=="],
 
     "@tauri-apps/plugin-store": ["@tauri-apps/plugin-store@2.5.1", "https://registry.npmmirror.com/@tauri-apps/plugin-store/-/plugin-store-2.5.1.tgz", { "dependencies": { "@tauri-apps/api": "^2.12.0" } }, "sha512-lm/84hFRWHKayZI08p4upYYvhujcULXZLIJuATz3Ky6ZUN0hlmgvOIUytl8iTJA/no0nfhnaxDDHrPk1C5psaQ=="],
 

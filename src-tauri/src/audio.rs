@@ -9,13 +9,13 @@ use std::{
 use tauri::{AppHandle, Emitter, State};
 
 #[derive(Default)]
-pub struct MusicState {
+pub(crate) struct MusicState {
     tx: Option<Sender<()>>,
     playing: bool,
 }
 
 #[tauri::command]
-pub fn play_audio(
+pub(crate) fn play_audio(
     app: AppHandle,
     state: State<'_, Mutex<MusicState>>,
     file: &str,
@@ -54,7 +54,7 @@ pub fn play_audio(
 }
 
 #[tauri::command]
-pub fn stop_audio(state: State<'_, Mutex<MusicState>>) {
+pub(crate) fn stop_audio(state: State<'_, Mutex<MusicState>>) {
     let mut state = state.lock().unwrap();
     if let Some(tx) = &state.tx {
         let _ = tx.send(());

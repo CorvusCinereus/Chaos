@@ -1,28 +1,33 @@
 <script lang="ts">
-  import { restoreStateCurrent, saveWindowState, StateFlags } from "@tauri-apps/plugin-window-state";
+  import {
+    restoreStateCurrent,
+    saveWindowState,
+    StateFlags,
+  } from "@tauri-apps/plugin-window-state";
   import { onDestroy, onMount } from "svelte";
   import Title from "./agent_components/Title.svelte";
   import ControlPanel from "./agent_components/ControlPanel.svelte";
   import ChatPanel from "./agent_components/ChatPanel.svelte";
   import SettingPanel from "./agent_components/SettingPanel.svelte";
+  import type { Session } from "$lib/session";
 
   let { dark = false } = $props();
 
   let page = $state(0);
-  let session = $state("");
+  let session = $state<Session | null>(null);
 
-  function onSetPage(v: number, sessionName: string | null) {
+  function onSetPage(v: number, nextSession: Session | null = null) {
     page = v;
-    session = sessionName??"";
+    session = nextSession;
   }
 
   onMount(async () => {
     await restoreStateCurrent(StateFlags.ALL);
-  })
+  });
 
   onDestroy(async () => {
     await saveWindowState(StateFlags.ALL);
-  })
+  });
 </script>
 
 <div class="col">
@@ -30,9 +35,9 @@
   <div class="row">
     <ControlPanel setPage={onSetPage} {dark}></ControlPanel>
     {#if page === 0}
-      <ChatPanel session={session} {dark}></ChatPanel>
+      <ChatPanel {session} {dark}></ChatPanel>
     {:else if page === 1}
-      <SettingPanel></SettingPanel>
+      <SettingPanel {dark}></SettingPanel>
     {/if}
   </div>
 </div>
