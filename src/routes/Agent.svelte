@@ -6,6 +6,8 @@
   import ChatPanel from "./agent_components/ChatPanel.svelte";
   import SettingPanel from "./agent_components/SettingPanel.svelte";
 
+  let { dark = false } = $props();
+
   let page = $state(0);
   let session = $state("");
 
@@ -24,12 +26,11 @@
 </script>
 
 <div class="col">
-  <Title></Title>
+  <Title {dark}></Title>
   <div class="row">
-    <ControlPanel setPage={onSetPage}></ControlPanel>
-    <div></div>
+    <ControlPanel setPage={onSetPage} {dark}></ControlPanel>
     {#if page === 0}
-      <ChatPanel session={session}></ChatPanel>
+      <ChatPanel session={session} {dark}></ChatPanel>
     {:else if page === 1}
       <SettingPanel></SettingPanel>
     {/if}
@@ -37,12 +38,20 @@
 </div>
 
 <style>
+  :global(html, body) {
+    margin: 0;
+    height: 100%;
+    overflow: hidden;
+  }
   .col {
     display: flex;
     flex-direction: column;
+    height: 100vh;
   }
   .row {
     display: flex;
     flex-direction: row;
+    flex: 1;
+    min-height: 0;
   }
 </style>

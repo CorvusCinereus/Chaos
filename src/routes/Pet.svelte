@@ -6,7 +6,7 @@
   import { restoreStateCurrent, saveWindowState, StateFlags } from "@tauri-apps/plugin-window-state";
   import { onDestroy, onMount } from "svelte";
 
-  let gif = $state("/chaos/gif/happy.gif");
+  let gif = $state("/chaos/gif/hello.gif");
 
   let window = getCurrentWindow();
   let petPanelWindow: Window | null = null;

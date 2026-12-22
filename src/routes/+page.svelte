@@ -16,7 +16,7 @@
 </script>
 
 {#if windowLabel === "main"}
-  <Agent></Agent>
+  <Agent dark={dark}></Agent>
 {:else if windowLabel === "pet_panel"}
   <PetPanel dark={dark}></PetPanel>
 {:else if windowLabel === "pet"}
