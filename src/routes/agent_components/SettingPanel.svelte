@@ -12,6 +12,10 @@
   let page = $state(0);
   let petVisible = $state(true);
 
+  let apiKey = $state("");
+  let baseUrl = $state("");
+  let model = $state("");
+
   async function switchPet() {
     if (petWindow === null) {
       message("桌宠已退出", { title: "Error", kind: "error" });
@@ -90,6 +94,22 @@
           </button>
         </div>
       </div>
+    {:else if page === 1}
+      <div class="col">
+        <div class="row">
+          <span>服务地址</span>
+          <input type="text" placeholder="请输入兼容OpenAI的base url" bind:value={baseUrl}>
+        </div>
+        <div class="row">
+          <span>API 密钥</span>
+          <input type="password" placeholder="请输入密钥" bind:value={apiKey}>
+        </div>
+        <div class="row">
+          <span>模型</span>
+          <input type="text" placeholder="请输入模型名称" bind:value={model}>
+        </div>
+      </div>
+      <button class="save">保存</button>
     {:else if page === 2}
       <div class="setting-row">
         <span>显示桌宠</span>
@@ -235,6 +255,105 @@
     flex: 1;
     min-width: 0;
     gap: 16px;
+  }
+
+  .col {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-width: 0;
+  }
+
+  .col .row {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 16px;
+    min-height: 48px;
+    padding: 10px 16px;
+    background: var(--dsw-alias-bg-layer-1);
+    border: 1px solid var(--dsw-alias-border-l1);
+    border-radius: 12px;
+    color: var(--dsw-alias-label-primary);
+    font-size: 14px;
+    font-weight: 500;
+  }
+
+  .col .row span {
+    flex-shrink: 0;
+    min-width: 64px;
+    white-space: nowrap;
+    color: var(--dsw-alias-label-primary);
+  }
+
+  .col .row input {
+    flex: 1;
+    min-width: 0;
+    height: 34px;
+    padding: 0 12px;
+    border: 1px solid var(--dsw-alias-border-l2);
+    border-radius: 9px;
+    background: var(--dsw-alias-bg-base);
+    color: var(--dsw-alias-label-primary);
+    font: inherit;
+    font-size: 13px;
+    font-weight: 400;
+    outline: none;
+    user-select: text;
+    -webkit-user-select: text;
+    transition:
+      border-color 0.16s ease,
+      box-shadow 0.16s ease,
+      background-color 0.16s ease;
+  }
+
+  .col .row input::placeholder {
+    color: var(--dsw-alias-label-tertiary);
+  }
+
+  .col .row input:hover {
+    border-color: var(--dsw-alias-label-tertiary);
+  }
+
+  .col .row input:focus {
+    border-color: var(--dsw-alias-brand-primary);
+    box-shadow: 0 0 0 3px var(--dsw-focus-ring);
+  }
+
+  .save {
+    align-self: flex-end;
+    min-width: 96px;
+    height: 36px;
+    padding: 0 20px;
+    border: 1px solid var(--dsw-alias-brand-primary);
+    border-radius: 10px;
+    background: var(--dsw-alias-brand-primary);
+    color: #ffffff;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1;
+    cursor: pointer;
+    transition:
+      background-color 0.16s ease,
+      border-color 0.16s ease,
+      box-shadow 0.16s ease,
+      transform 0.08s ease;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .save:hover {
+    background: var(--dsw-alias-brand-primary-hover);
+    border-color: var(--dsw-alias-brand-primary-hover);
+  }
+
+  .save:active {
+    transform: scale(0.985);
+  }
+
+  .save:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 3px var(--dsw-focus-ring);
   }
 
   .segmented {

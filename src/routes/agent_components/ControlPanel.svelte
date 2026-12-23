@@ -2,6 +2,7 @@
   import { listen } from "@tauri-apps/api/event";
   import { onMount } from "svelte";
   import { NEW_SESSION_NAME, type Session } from "$lib/session";
+  import { invoke } from "@tauri-apps/api/core";
 
   const {
     setPage,
@@ -12,6 +13,9 @@
   } = $props();
   let sessions: Session[] = $state([]);
   let menuOpen = $state(false);
+  let renameSessionIndex = $state(-1);
+  let newSessionName = $state("");
+  let popupWindowOpen = $state(false);
   let menuPos = $state({ x: 0, y: 0 });
   let choosedSession: Session | null = $state(null);
   let targetSession: Session | null = $state(null);
@@ -49,6 +53,30 @@
     setPage(0);
   }
 
+  function onMenuRename() {
+    if (targetSession) {
+      menuOpen = false;
+      const index = sessions.findIndex((session) => session.sessionID === targetSession!.sessionID);
+      if (index !== -1) {
+        renameSessionIndex = index;
+        popupWindowOpen = true;
+      }
+    }
+    targetSession = null;
+  }
+
+  async function renameSession() {
+    if (newSessionName) {
+      if (sessions[renameSessionIndex].sessionID === "") {
+        sessions[renameSessionIndex].sessionID = await invoke("generate_uuid");
+      }
+      sessions[renameSessionIndex].sessionName = newSessionName;
+      newSessionName = "";
+      renameSessionIndex = -1;
+      popupWindowOpen = false;
+    }
+  }
+
   onMount(async () => {
     await listen<Session>("add-session", (e) => {
       const session = e.payload;
@@ -66,7 +94,7 @@
 <div class="col sidebar" class:dark>
   <div class="controls">
     <button class="btn primary" onclick={newSession}>新建会话</button>
-    <button class="btn ghost" onclick={() => setPage(1)}>设置</button>
+    <button class="btn ghost" onclick={() => {choosedSession = null; setPage(1)}}>设置</button>
   </div>
   <div class="sessions">
     <span
@@ -126,8 +154,19 @@
       e.stopPropagation();
     }}
   >
-    <button>重命名</button>
+    <button onclick={onMenuRename}>重命名</button>
     <button onclick={onMenuDelete}>删除</button>
+  </div>
+{/if}
+
+{#if popupWindowOpen}
+  <div class="popupwindow" class:dark>
+    <span>重命名</span>
+    <input type="text" placeholder="请输入新的会话名称" bind:value={newSessionName}>
+    <div class="row">
+      <button onclick={() => {newSessionName = ""; popupWindowOpen = false}}>取消</button>
+      <button onclick={renameSession}>确定</button>
+    </div>
   </div>
 {/if}
 
@@ -140,7 +179,8 @@
 
 <style>
   .sidebar,
-  .menu {
+  .menu,
+  .popupwindow {
     /* DeepSeek Harness (dsh) 浅色主题 token */
     --dsw-alias-bg-base: #ffffff;
     --dsw-alias-bg-layer-1: #f6f6f6;
@@ -161,7 +201,8 @@
   }
 
   .sidebar.dark,
-  .menu.dark {
+  .menu.dark,
+  .popupwindow.dark {
     /* DeepSeek Harness (dsh) 深色主题 token */
     --dsw-alias-bg-base: #151517;
     --dsw-alias-bg-layer-1: #232324;
@@ -184,7 +225,9 @@
   .sidebar,
   .sidebar *,
   .menu,
-  .menu * {
+  .menu *,
+  .popupwindow,
+  .popupwindow * {
     box-sizing: border-box;
   }
 
@@ -418,6 +461,133 @@
   }
 
   .menu button:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 3px var(--dsw-focus-ring);
+  }
+
+  .popupwindow {
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    width: 320px;
+    max-width: calc(100vw - 32px);
+    padding: 20px;
+    background: var(--dsw-alias-bg-base);
+    color: var(--dsw-alias-label-primary);
+    border: 1px solid var(--dsw-alias-border-l2);
+    border-radius: 14px;
+    box-shadow:
+      0 16px 48px rgba(0, 0, 0, 0.2),
+      0 0 0 100vmax rgba(0, 0, 0, 0.28);
+    font-family:
+      Inter,
+      "Segoe UI",
+      system-ui,
+      -apple-system,
+      "PingFang SC",
+      "Microsoft YaHei",
+      sans-serif;
+    font-size: 14px;
+    line-height: 1.4;
+    user-select: none;
+    -webkit-user-select: none;
+    z-index: 200;
+  }
+
+  .popupwindow > span {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--dsw-alias-label-primary);
+  }
+
+  .popupwindow input {
+    width: 100%;
+    height: 36px;
+    padding: 0 12px;
+    border: 1px solid var(--dsw-alias-border-l2);
+    border-radius: 9px;
+    background: var(--dsw-alias-bg-layer-1);
+    color: var(--dsw-alias-label-primary);
+    font: inherit;
+    font-size: 13px;
+    outline: none;
+    user-select: text;
+    -webkit-user-select: text;
+    transition:
+      border-color 0.16s ease,
+      box-shadow 0.16s ease,
+      background-color 0.16s ease;
+  }
+
+  .popupwindow input::placeholder {
+    color: var(--dsw-alias-label-tertiary);
+  }
+
+  .popupwindow input:hover {
+    border-color: var(--dsw-alias-label-tertiary);
+  }
+
+  .popupwindow input:focus {
+    border-color: var(--dsw-alias-brand-primary);
+    box-shadow: 0 0 0 3px var(--dsw-focus-ring);
+  }
+
+  .popupwindow .row {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: 4px;
+  }
+
+  .popupwindow .row button {
+    min-width: 72px;
+    height: 34px;
+    padding: 0 16px;
+    border: 1px solid var(--dsw-alias-border-l2);
+    border-radius: 9px;
+    background: transparent;
+    color: var(--dsw-alias-label-secondary);
+    font: inherit;
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 1;
+    cursor: pointer;
+    transition:
+      background-color 0.16s ease,
+      border-color 0.16s ease,
+      color 0.16s ease,
+      box-shadow 0.16s ease,
+      transform 0.08s ease;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .popupwindow .row button:hover {
+    background: var(--dsw-alias-interactive-bg-hover);
+    color: var(--dsw-alias-label-primary);
+  }
+
+  .popupwindow .row button:active {
+    transform: scale(0.985);
+  }
+
+  .popupwindow .row button:last-child {
+    border-color: var(--dsw-alias-brand-primary);
+    background: var(--dsw-alias-brand-primary);
+    color: #ffffff;
+    font-weight: 600;
+  }
+
+  .popupwindow .row button:last-child:hover {
+    border-color: var(--dsw-alias-brand-primary-hover);
+    background: var(--dsw-alias-brand-primary-hover);
+    color: #ffffff;
+  }
+
+  .popupwindow .row button:focus-visible {
     outline: none;
     box-shadow: 0 0 0 3px var(--dsw-focus-ring);
   }

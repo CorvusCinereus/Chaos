@@ -32,6 +32,14 @@
       e.preventDefault();
       window.startDragging();
     }}
+    ondblclick={() => {
+      if (maximized) {
+        window.unmaximize();
+      } else {
+        window.maximize();
+      }
+      maximized = !maximized;
+    }}
   ></div>
   <div class="controls">
     <button class="icon-btn" aria-label="最小化" title="最小化" onclick={() => window.minimize()}>
