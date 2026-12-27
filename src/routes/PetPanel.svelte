@@ -32,10 +32,9 @@
         const res = await invoke<string>("play_audio", { file });
         if (res) {
           await message(res, "Error");
-          await emit("change_gif", "/chaos/gif/embarrassed.gif");
         } else {
           playing = true;
-          emit("change_gif", "/chaos/gif/sing.gif");
+          emit("change_gif", "/gif/sing.gif");
           await getCurrentWindow().hide();
         }
       }
@@ -51,25 +50,7 @@
 
   async function onInteract() {
     const index = await invoke<number>("get_rand", { min: 1, max: 15 });
-    switch (index) {
-      case 1:
-      case 5:
-        await emit("change_gif", "/chaos/gif/drink.gif");
-        break;
-      case 7:
-      case 9:
-        await emit("change_gif", "/chaos/gif/money.gif");
-        break;
-      case 13:
-        await emit("change_gif", "/chaos/gif/angry.gif");
-        break;
-      case 3:
-        await emit("change_gif", "/chaos/gif/worry.gif");
-        break;
-      default:
-        await emit("change_gif", "/chaos/gif/magic.gif");
-        break;
-    }
+    await emit("change_gif", `/gif/${await invoke("get_rand", { min: 1, max: 7 })}.gif`);
     const file = await resolveResource(
       `assets/audio/General Greeting ${index}.ogg`,
     );
@@ -84,7 +65,7 @@
     const file = await resolveResource(
       `assets/audio/gift${await invoke("get_rand", { min: 1, max: 2 })}.ogg`,
     );
-    await emit("change_gif", "/chaos/gif/drink.gif");
+    await emit("change_gif", "/gif/wave.gif");
     await invoke("play_audio", { file });
 
     playing = true;

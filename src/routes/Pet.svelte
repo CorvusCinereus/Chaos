@@ -15,7 +15,7 @@
   } from "@tauri-apps/plugin-window-state";
   import { onDestroy, onMount } from "svelte";
 
-  let gif = $state("/chaos/gif/hello.gif");
+  let gif = $state("/gif/wave.gif");
 
   let window = getCurrentWindow();
   let petPanelWindow: Window | null = null;
@@ -58,13 +58,13 @@
     await restoreStateCurrent(StateFlags.ALL);
 
     await listen<string>("change_gif", (e) => {
-      if (gif !== "/chaos/gif/sing.gif") {
+      if (gif !== "/gif/sing.gif") {
         gif = e.payload;
       }
     });
 
-    await listen("music_finished", () => {
-      gif = "/chaos/gif/normal.gif";
+    await listen("music_finished", async () => {
+      gif = `/gif/${await invoke("get_rand", { min: 1, max: 7 })}.gif`;
     });
   });
 
