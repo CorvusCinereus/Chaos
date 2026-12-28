@@ -16,33 +16,35 @@ type app struct {
 	panel *petPanel
 	self  *mygo.Window
 
-	page           *ui.Signal[string]
-	newSessionName *ui.Signal[string]
-	userInput      *ui.Signal[string]
-	workSpace      *ui.Signal[string]
-	sessions       *ui.Signal[[]agent.Session]
-	petDestroyed   *ui.Signal[bool]
-
-	histories []agent.History
+	page         *ui.Signal[string]
+	userInput    *ui.Signal[string]
+	workSpace    *ui.Signal[string]
+	sessions     *ui.Signal[[]agent.Session]
+	histories    *ui.Signal[[]*agent.History]
+	petDestroyed *ui.Signal[bool]
 }
 
 func newApp() *app {
 	return &app{
-		pet:            nil,
-		self:           nil,
-		panel:          nil,
-		page:           ui.NewSignal("new_chat"),
-		newSessionName: ui.NewSignal(""),
-		sessions:       ui.NewSignalFunc([]agent.Session{}, slices.Equal),
-		userInput:      ui.NewSignal(""),
-		workSpace:      ui.NewSignal("无工作目录"),
-		petDestroyed:   ui.NewSignal(false),
+		pet:          nil,
+		self:         nil,
+		panel:        nil,
+		page:         ui.NewSignal("new_chat"),
+		userInput:    ui.NewSignal(""),
+		workSpace:    ui.NewSignal("无工作目录"),
+		petDestroyed: ui.NewSignal(false),
+
+		sessions: ui.NewSignalFunc([]agent.Session{}, slices.Equal),
+		histories: ui.NewSignalFunc([]*agent.History{}, func(a, b []*agent.History) bool {
+			return len(a) == len(b) && a[len(a)-1].Content == b[len(b)-1].Content
+		}),
 	}
 }
 
 func (a *app) view() {
 	sidebarWidth := ui.NewSignal[float32](220)
 	renaming := ui.NewSignal(false)
+	newSessionName := ui.NewSignal("")
 	var newSessionID uuid.UUID
 
 	ui.Column().Style(page).Children(func() {
@@ -92,7 +94,6 @@ func (a *app) view() {
 				switch page {
 				case "setting":
 					a.settingPage()
-					break
 				default:
 					a.chatPage()
 				}
@@ -103,19 +104,19 @@ func (a *app) view() {
 	ui.Dialog(renaming, func(panel ui.Element) {
 		panel.Label("重命名")
 		ui.Text("重命名").Style(title)
-		ui.TextInput(a.newSessionName).OnSubmit(func() {
+		ui.TextInput(newSessionName).OnSubmit(func() {
 			a.sessions.Update(func(s []agent.Session) []agent.Session {
 				newS := make([]agent.Session, len(s))
 				copy(newS, s)
 				for i := range newS {
 					if newS[i].ID == newSessionID {
-						newS[i].Name = a.newSessionName.Peek()
+						newS[i].Name = newSessionName.Peek()
 						break
 					}
 				}
 				return newS
 			})
-			a.newSessionName.Set("")
+			newSessionName.Set("")
 			renaming.Set(false)
 		})
 		ui.Row().Style(s.Of(s.Gap(8), s.Justify(s.End))).Children(func() {
@@ -126,13 +127,13 @@ func (a *app) view() {
 					copy(newS, s)
 					for i := range newS {
 						if newS[i].ID == newSessionID {
-							newS[i].Name = a.newSessionName.Peek()
+							newS[i].Name = newSessionName.Peek()
 							break
 						}
 					}
 					return newS
 				})
-				a.newSessionName.Set("")
+				newSessionName.Set("")
 				renaming.Set(false)
 			})
 		})
@@ -143,7 +144,11 @@ func (a *app) chatPage() {
 	theme := ui.Current().Theme()
 
 	ui.Column().Style(s.Of(s.Size(s.Fill), s.Padding(10))).Children(func() {
-		ui.ScrollView().Style(s.Of(s.Height(s.Fill))) // TODO: Chat History
+		ui.ScrollView().Style(s.Of(s.Height(s.Fill))).Children(func() {
+			ui.For(a.histories, func(history *agent.History) string { return history.Content }, func(history *agent.History) {
+				// TODO
+			})
+		})
 		ui.Column().Style(s.Of(
 			s.Radius(20),
 			s.Background(theme.Background),

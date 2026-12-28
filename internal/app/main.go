@@ -35,13 +35,15 @@ func Run() {
 			Content:   ui.View(panel.view),
 		})
 		a.pet = mygo.NewWindow(mygo.WindowOptions{
-			Frameless:   true,
-			Width:       200,
-			Height:      200,
-			Transparent: true,
-			AlwaysOnTop: true,
-			StateKey:    "pet",
-			Content:     ui.View(p.view),
+			Frameless:     true,
+			Width:         200,
+			Height:        200,
+			Transparent:   true,
+			AlwaysOnTop:   true,
+			DisableResize: true,
+			DisableShadow: true,
+			StateKey:      "pet",
+			Content:       ui.View(p.view),
 		})
 		p.self = a.pet
 		panel.petWindow = a.pet
