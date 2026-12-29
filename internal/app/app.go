@@ -251,7 +251,7 @@ func (a *app) chatPage() {
 
 	ui.Column().Style(s.Of(s.Size(s.Fill), s.Padding(10), s.Gap(10))).Children(func() {
 		ui.ScrollView().FollowEnd().Style(s.Of(s.Height(s.Fill), s.Gap(10))).Children(func() {
-			ui.For(a.histories, func(history agent.History) uuid.UUID { return history.ID }, func(history agent.History) {
+			ui.List(a.histories, func(history agent.History) uuid.UUID { return history.ID }, func(history agent.History, r ui.ListRow) {
 				if history.Role == "user" {
 					ui.Row().Children(func() {
 						ui.Text(history.Content).Style(userBubble)
@@ -261,7 +261,7 @@ func (a *app) chatPage() {
 						markdown.View(history.Content, &markdown.Options{}).Style(assistantBubble)
 					}).Style(s.Of(s.Width(s.Fill), s.Justify(s.Start))).Selectable()
 				}
-			})
+			}).Style(s.Of(s.Gap(10)))
 			ui.Show(a.waiting, func() {
 				ui.Row().Style(s.Of(s.Justify(s.Start), s.Width(s.Fill))).Children(func() {
 					markdown.Stream(a.streamMessage, func() bool { return !a.waiting.Get() }, &markdown.Options{}).Style(assistantBubble)
