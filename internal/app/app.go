@@ -2,7 +2,12 @@ package app
 
 import (
 	"chaos/internal/agent"
+	"encoding/json"
+	"fmt"
+	"log"
+	"os"
 	"slices"
+	"strings"
 	"uuid"
 
 	"github.com/egoist/mygo"
@@ -19,12 +24,31 @@ type app struct {
 	page         *ui.Signal[string]
 	userInput    *ui.Signal[string]
 	workSpace    *ui.Signal[string]
+	baseUrl      *ui.Signal[string]
+	apiKey       *ui.Signal[string]
+	model        *ui.Signal[string]
 	sessions     *ui.Signal[[]agent.Session]
 	histories    *ui.Signal[[]*agent.History]
 	petDestroyed *ui.Signal[bool]
+	permission   *ui.Signal[string]
+
+	modelConfig agent.ModelConfig
 }
 
 func newApp() *app {
+	var modelConfig agent.ModelConfig
+	dir, err := mygo.App.Path(mygo.PathUserData)
+	if err != nil {
+		panic(err)
+	}
+	data, err := os.ReadFile(fmt.Sprintf("%s/model.json", dir))
+	if err == nil {
+		err = json.Unmarshal(data, &modelConfig)
+		if err != nil {
+			log.Fatal(err)
+		}
+	}
+
 	return &app{
 		pet:          nil,
 		self:         nil,
@@ -33,11 +57,17 @@ func newApp() *app {
 		userInput:    ui.NewSignal(""),
 		workSpace:    ui.NewSignal("无工作目录"),
 		petDestroyed: ui.NewSignal(false),
+		permission:   ui.NewSignal("自动"),
+		baseUrl:      ui.NewSignal(modelConfig.BaseUrl),
+		apiKey:       ui.NewSignal(modelConfig.ApiKey),
+		model:        ui.NewSignal(modelConfig.Model),
 
 		sessions: ui.NewSignalFunc([]agent.Session{}, slices.Equal),
 		histories: ui.NewSignalFunc([]*agent.History{}, func(a, b []*agent.History) bool {
 			return len(a) == len(b) && a[len(a)-1].Content == b[len(b)-1].Content
 		}),
+
+		modelConfig: modelConfig,
 	}
 }
 
@@ -159,11 +189,21 @@ func (a *app) chatPage() {
 		)).Children(func() {
 			ui.TextArea(a.userInput).Placeholder("聊点什么...")
 			ui.Row().Style(s.Of(s.Justify(s.SpaceBetween))).Children(func() {
-				ui.Button(a.workSpace).Style(s.Of(s.Background(s.Transparent), s.BorderWidth(0))).OnClick(func() {
-					dir, err := zenity.SelectFile(zenity.Filename(""), zenity.Directory())
-					if err == nil {
-						a.workSpace.Set(dir)
-					}
+				ui.Row().Children(func() {
+					ui.Button(a.workSpace).Style(s.Of(s.Background(s.Transparent), s.BorderWidth(0))).OnClick(func() {
+						dir, err := zenity.SelectFile(zenity.Filename(""), zenity.Directory())
+						if err == nil {
+							a.workSpace.Set(dir)
+						}
+					})
+					ui.Select(a.permission, []string{"询问", "自动"}).Tooltip(func() string {
+						if a.permission.Get() == "询问" {
+							return "所有操作执行前都会询问"
+						} else if a.permission.Get() == "自动" {
+							return "在工作目录内的操作不会询问"
+						}
+						return ""
+					}).Style(s.Of(s.Background(s.Transparent), s.BorderWidth(0)))
 				})
 				ui.PrimaryButton("").Disabled(func() bool { return a.userInput.Get() == "" }).Label("Send").Children(func() {
 					ui.Icon(sendSVG)
@@ -205,6 +245,22 @@ func (a *app) settingPage() {
 		theme = ui.NewSignal("Light")
 	}
 
+	apiKeyError := ui.NewMemo(func() string {
+		if v := a.apiKey.Get(); v != "" && !strings.HasPrefix(v, "sk-") {
+			return "sk-***********"
+		}
+		return ""
+	})
+
+	saveDisable := ui.NewMemo(func() bool {
+		m := agent.ModelConfig{
+			Model:   a.model.Get(),
+			ApiKey:  a.apiKey.Get(),
+			BaseUrl: a.baseUrl.Get(),
+		}
+		return m == a.modelConfig
+	})
+
 	ui.Effect(func() {
 		if a.petDestroyed.Get() {
 			showPet.Set(false)
@@ -227,9 +283,49 @@ func (a *app) settingPage() {
 					current.SetTheme(t)
 				})
 			}).Style(s.Of(s.Gap(10)))
-		})
+		}).Style(s.Of(s.Gap(10)))
 		ui.AccordionItem("模型", model, func() {
-		})
+			ui.Form(func() {
+				ui.Field("base url", func() { ui.TextInput(a.baseUrl).Placeholder("https://example.com/chat") })
+				ui.Field("api key", func() { ui.TextInput(a.apiKey).Password(true).Placeholder("sk-***********") }).Error(apiKeyError)
+				ui.Field("model", func() { ui.TextInput(a.model).Placeholder("模型名称") })
+			})
+			ui.Row().Style(s.Of(s.Gap(10))).Children(func() {
+				ui.Button("恢复").OnClick(func() {
+					a.model.Set(a.modelConfig.Model)
+					a.apiKey.Set(a.modelConfig.ApiKey)
+					a.baseUrl.Set(a.modelConfig.BaseUrl)
+				}).Disabled(saveDisable)
+				ui.PrimaryButton("").Children(func() {
+					ui.Icon(saveSVG)
+					ui.Text("保存")
+				}).Disabled(saveDisable).OnClick(func() {
+					dir, err := mygo.App.Path(mygo.PathUserData)
+					if err != nil {
+						log.Fatal(err)
+						return
+					}
+					f, err := os.Create(fmt.Sprintf("%s/model.json", dir))
+					if err != nil {
+						log.Fatal(err)
+						return
+					}
+					defer f.Close()
+
+					config := agent.ModelConfig{BaseUrl: a.baseUrl.Peek(), ApiKey: a.apiKey.Peek(), Model: a.model.Peek()}
+					data, err := json.Marshal(config)
+					if err != nil {
+						log.Fatal(err)
+						return
+					}
+
+					_, err = f.Write(data)
+					if err != nil {
+						log.Fatal(err)
+					}
+				})
+			})
+		}).Style(s.Of(s.Gap(10)))
 		ui.AccordionItem("桌宠", pet_, func() {
 			ui.Switch(showPet, "显示桌宠").Disabled(a.petDestroyed).OnClick(func() {
 				if a.pet.IsVisible() {
@@ -240,6 +336,6 @@ func (a *app) settingPage() {
 					showPet.Set(true)
 				}
 			})
-		})
+		}).Style(s.Of(s.Gap(10)))
 	}).Style(s.Of(s.Padding(10), s.Size(s.Fill)))
 }
