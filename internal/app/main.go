@@ -57,6 +57,12 @@ func Run() {
 			StateKey:      "main",
 			Content:       ui.View(a.view),
 		})
+		a.self.OnClose(func(e *mygo.CloseEvent) {
+			if !a.pet.IsVisible() {
+				a.pet.Close()
+				a.panel.self.Close()
+			}
+		})
 	})
 
 	panel.onStart()

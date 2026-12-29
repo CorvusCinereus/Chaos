@@ -9,9 +9,9 @@ type ModelConfig struct {
 }
 
 type History struct {
-	SessionID uuid.UUID `json:"session_id"`
-	Role      string    `json:"role"`
-	Content   string    `json:"content"`
+	ID      uuid.UUID `json:"id"`
+	Role    string    `json:"role"`
+	Content string    `json:"content"`
 }
 
 type Session struct {

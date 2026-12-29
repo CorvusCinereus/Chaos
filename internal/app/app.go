@@ -13,6 +13,7 @@ import (
 	"github.com/egoist/mygo"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
+	"github.com/gopxl/beep/v2/speaker"
 	"github.com/ncruces/zenity"
 )
 
@@ -28,11 +29,16 @@ type app struct {
 	apiKey       *ui.Signal[string]
 	model        *ui.Signal[string]
 	sessions     *ui.Signal[[]agent.Session]
-	histories    *ui.Signal[[]*agent.History]
+	histories    *ui.Signal[[]agent.History]
 	petDestroyed *ui.Signal[bool]
 	permission   *ui.Signal[string]
 
 	modelConfig agent.ModelConfig
+
+	historiesWithID []struct {
+		SessionID uuid.UUID       `json:"session_id"`
+		Histories []agent.History `json:"histories"`
+	}
 }
 
 func newApp() *app {
@@ -44,6 +50,27 @@ func newApp() *app {
 	data, err := os.ReadFile(fmt.Sprintf("%s/model.json", dir))
 	if err == nil {
 		err = json.Unmarshal(data, &modelConfig)
+		if err != nil {
+			log.Fatal(err)
+		}
+	}
+
+	var historiesWithID []struct {
+		SessionID uuid.UUID       `json:"session_id"`
+		Histories []agent.History `json:"histories"`
+	}
+	data, err = os.ReadFile(fmt.Sprintf("%s/histories.json", dir))
+	if err == nil {
+		err = json.Unmarshal(data, &historiesWithID)
+		if err != nil {
+			log.Fatal(err)
+		}
+	}
+
+	var sessions []agent.Session
+	data, err = os.ReadFile(fmt.Sprintf("%s/sessions.json", dir))
+	if err == nil {
+		err = json.Unmarshal(data, &sessions)
 		if err != nil {
 			log.Fatal(err)
 		}
@@ -62,12 +89,11 @@ func newApp() *app {
 		apiKey:       ui.NewSignal(modelConfig.ApiKey),
 		model:        ui.NewSignal(modelConfig.Model),
 
-		sessions: ui.NewSignalFunc([]agent.Session{}, slices.Equal),
-		histories: ui.NewSignalFunc([]*agent.History{}, func(a, b []*agent.History) bool {
-			return len(a) == len(b) && a[len(a)-1].Content == b[len(b)-1].Content
-		}),
+		sessions:  ui.NewSignalFunc(sessions, slices.Equal),
+		histories: ui.NewSignalFunc([]agent.History{}, slices.Equal),
 
-		modelConfig: modelConfig,
+		modelConfig:     modelConfig,
+		historiesWithID: historiesWithID,
 	}
 }
 
@@ -88,6 +114,7 @@ func (a *app) view() {
 				ui.SidebarSection("", nil, func() {
 					ui.SidebarItem("new_chat", newChatSVG, "新建对话").OnClick(func() {
 						a.page.Set("new_chat")
+						a.histories.Set([]agent.History{})
 						a.userInput.Set("")
 					})
 					ui.SidebarItem("setting", settingSVG, "设置")
@@ -98,14 +125,24 @@ func (a *app) view() {
 						ui.For(a.sessions, func(session agent.Session) uuid.UUID {
 							return session.ID
 						}, func(session agent.Session) {
-							ui.SidebarItem(session.ID.String(), nil, session.Name).ContextMenu(func(m *ui.Menu) {
+							ui.SidebarItem(session.ID.String(), nil, session.Name).OnClick(func() {
+								a.page.Set(session.ID.String())
+								a.histories.Set(func() []agent.History {
+									for _, v := range a.historiesWithID {
+										if v.SessionID == session.ID {
+											return v.Histories
+										}
+									}
+									return []agent.History{}
+								}())
+							}).ContextMenu(func(m *ui.Menu) {
 								m.Item("重命名").OnClick(func() {
 									renaming.Set(true)
 									newSessionID = session.ID
 								})
 								m.Item("删除").OnClick(func() {
 									a.sessions.Update(func(s []agent.Session) []agent.Session {
-										newS := make([]agent.Session, len(s)-1)
+										newS := make([]agent.Session, 0, len(s))
 										for _, v := range s {
 											if v.ID != session.ID {
 												newS = append(newS, v)
@@ -113,6 +150,18 @@ func (a *app) view() {
 										}
 										return newS
 									})
+									for i := range a.historiesWithID {
+										if a.historiesWithID[i].SessionID == session.ID {
+											a.historiesWithID = append(a.historiesWithID[:i], a.historiesWithID[i+1:]...)
+											break
+										}
+									}
+
+									a.saveSessions()
+									if a.page.Peek() == session.ID.String() {
+										a.histories.Set([]agent.History{})
+									}
+									a.saveHistory(true, &session.ID)
 								})
 							})
 						})
@@ -135,6 +184,9 @@ func (a *app) view() {
 		panel.Label("重命名")
 		ui.Text("重命名").Style(title)
 		ui.TextInput(newSessionName).OnSubmit(func() {
+			if strings.TrimSpace(newSessionName.Peek()) == "" {
+				return
+			}
 			a.sessions.Update(func(s []agent.Session) []agent.Session {
 				newS := make([]agent.Session, len(s))
 				copy(newS, s)
@@ -148,6 +200,7 @@ func (a *app) view() {
 			})
 			newSessionName.Set("")
 			renaming.Set(false)
+			a.saveSessions()
 		})
 		ui.Row().Style(s.Of(s.Gap(8), s.Justify(s.End))).Children(func() {
 			ui.Button("取消").OnClick(func() { renaming.Set(false) })
@@ -165,6 +218,7 @@ func (a *app) view() {
 				})
 				newSessionName.Set("")
 				renaming.Set(false)
+				a.saveSessions()
 			})
 		})
 	})
@@ -173,10 +227,18 @@ func (a *app) view() {
 func (a *app) chatPage() {
 	theme := ui.Current().Theme()
 
-	ui.Column().Style(s.Of(s.Size(s.Fill), s.Padding(10))).Children(func() {
-		ui.ScrollView().Style(s.Of(s.Height(s.Fill))).Children(func() {
-			ui.For(a.histories, func(history *agent.History) string { return history.Content }, func(history *agent.History) {
-				// TODO
+	ui.Column().Style(s.Of(s.Size(s.Fill), s.Padding(10), s.Gap(10))).Children(func() {
+		ui.ScrollView().Style(s.Of(s.Height(s.Fill), s.Gap(10))).Children(func() {
+			ui.For(a.histories, func(history agent.History) uuid.UUID { return history.ID }, func(history agent.History) {
+				if history.Role == "user" {
+					ui.Row().Children(func() {
+						ui.Text(history.Content).Style(userBubble)
+					}).Style(s.Of(s.Width(s.Fill), s.Justify(s.End))).Selectable()
+				} else if history.Role == "assistant" {
+					ui.Row().Children(func() {
+						ui.Text(history.Content).Style(assistantBubble)
+					}).Style(s.Of(s.Width(s.Fill), s.Justify(s.Start))).Selectable()
+				}
 			})
 		})
 		ui.Column().Style(s.Of(
@@ -205,7 +267,7 @@ func (a *app) chatPage() {
 						return ""
 					}).Style(s.Of(s.Background(s.Transparent), s.BorderWidth(0)))
 				})
-				ui.PrimaryButton("").Disabled(func() bool { return a.userInput.Get() == "" }).Label("Send").Children(func() {
+				ui.PrimaryButton("").Disabled(func() bool { return strings.TrimSpace(a.userInput.Get()) == "" }).Label("Send").Children(func() {
 					ui.Icon(sendSVG)
 				}).OnClick(func() {
 					if a.page.Peek() == "new_chat" {
@@ -224,8 +286,25 @@ func (a *app) chatPage() {
 						})
 						a.page.Set(newID.String())
 
-						a.userInput.Set("")
+						a.saveSessions()
 					}
+					a.histories.Update(func(h []agent.History) []agent.History {
+						newH := make([]agent.History, len(h), len(h)+2)
+						copy(newH, h)
+						newH = append(newH, agent.History{
+							ID:      uuid.New(),
+							Role:    "user",
+							Content: a.userInput.Peek(),
+						})
+						newH = append(newH, agent.History{
+							ID:      uuid.New(),
+							Role:    "assistant",
+							Content: a.userInput.Peek(),
+						})
+						return newH
+					})
+					a.userInput.Set("")
+					a.saveHistory(false, nil)
 				})
 			})
 		})
@@ -237,7 +316,7 @@ func (a *app) settingPage() {
 	general := ui.NewSignal(false)
 	model := ui.NewSignal(false)
 	pet_ := ui.NewSignal(false)
-	showPet := ui.NewSignal(true)
+	showPet := ui.NewSignal(a.pet.IsVisible())
 	var theme *ui.Signal[string]
 	if current.Theme().Dark {
 		theme = ui.NewSignal("Dark")
@@ -323,6 +402,8 @@ func (a *app) settingPage() {
 					if err != nil {
 						log.Fatal(err)
 					}
+					a.modelConfig = config
+					saveDisable.Set(true)
 				})
 			})
 		}).Style(s.Of(s.Gap(10)))
@@ -331,6 +412,11 @@ func (a *app) settingPage() {
 				if a.pet.IsVisible() {
 					a.pet.Hide()
 					showPet.Set(false)
+					a.panel.playing.Set(false)
+					speaker.Clear()
+					oldGIF := a.panel.pet.gif.Peek()
+					a.panel.pet.gif.Set(changeGIF())
+					oldGIF.Close()
 				} else {
 					a.pet.Show()
 					showPet.Set(true)
@@ -338,4 +424,74 @@ func (a *app) settingPage() {
 			})
 		}).Style(s.Of(s.Gap(10)))
 	}).Style(s.Of(s.Padding(10), s.Size(s.Fill)))
+}
+
+func (a *app) saveSessions() {
+	dir, err := mygo.App.Path(mygo.PathUserData)
+	if err != nil {
+		panic(err)
+	}
+	data, err := json.Marshal(a.sessions.Peek())
+	f, err := os.Create(fmt.Sprintf("%s/sessions.json", dir))
+	if err != nil {
+		log.Fatal(err)
+		return
+	}
+	defer f.Close()
+
+	_, err = f.Write(data)
+	if err != nil {
+		log.Fatal(err)
+		return
+	}
+}
+
+func (a *app) saveHistory(delete bool, id *uuid.UUID) {
+	if delete && id != nil {
+		for i := range a.historiesWithID {
+			if a.historiesWithID[i].SessionID == *id {
+				a.historiesWithID = append(a.historiesWithID[:i], a.historiesWithID[i+1:]...)
+				break
+			}
+		}
+	} else {
+		has := false
+		for i := range a.historiesWithID {
+			if a.historiesWithID[i].SessionID.String() == a.page.Peek() {
+				a.historiesWithID[i].Histories = a.histories.Peek()
+				has = true
+				break
+			}
+		}
+		if !has {
+			a.historiesWithID = append(a.historiesWithID, struct {
+				SessionID uuid.UUID       "json:\"session_id\""
+				Histories []agent.History "json:\"histories\""
+			}{
+				SessionID: uuid.MustParse(a.page.Peek()),
+				Histories: a.histories.Peek(),
+			})
+		}
+	}
+
+	dir, err := mygo.App.Path(mygo.PathUserData)
+	if err != nil {
+		panic(err)
+	}
+	f, err := os.Create(fmt.Sprintf("%s/histories.json", dir))
+	if err != nil {
+		log.Fatal(err)
+		return
+	}
+	defer f.Close()
+
+	data, err := json.Marshal(a.historiesWithID)
+	if err != nil {
+		log.Fatal(err)
+		return
+	}
+	_, err = f.Write(data)
+	if err != nil {
+		log.Fatal(err)
+	}
 }
