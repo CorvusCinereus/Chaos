@@ -621,6 +621,8 @@ func (a *app) Chat(c *ui.Context, input []byte) {
 			}
 		})
 	} else {
-		a.waiting.Set(false)
+		c.Post(func() {
+			a.waiting.Set(false)
+		})
 	}
 }
