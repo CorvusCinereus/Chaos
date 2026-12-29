@@ -68,6 +68,7 @@ var newChatSVG *ui.SVG
 var saveSVG *ui.SVG
 var settingSVG *ui.SVG
 var sendSVG *ui.SVG
+var stopSVG *ui.SVG
 
 func setupSVGs() error {
 	data, err := svgFS.ReadFile("res/svg/new_chat.svg")
@@ -93,6 +94,12 @@ func setupSVGs() error {
 		return err
 	}
 	sendSVG = ui.MustParseSVG(data)
+
+	data, err = svgFS.ReadFile("res/svg/stop.svg")
+	if err != nil {
+		return err
+	}
+	stopSVG = ui.MustParseSVG(data)
 
 	return nil
 }
