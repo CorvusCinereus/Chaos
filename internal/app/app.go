@@ -331,61 +331,13 @@ func (a *app) chatPage() {
 						a.userInput.Set("")
 						a.saveHistory(false, nil)
 						a.waiting.Set(true)
-						c := ui.Current()
 						stopChan := make(chan struct{})
 						a.stopChan = stopChan
 
 						input, _ := json.Marshal(a.histories.Peek())
+						c := ui.Current()
 
-						go func() {
-							a.agent.Chat(string(input), func(token string) bool {
-								select {
-								case <-stopChan:
-									if strings.TrimSpace(a.streamMessage.Peek()) != "" {
-										c.Post(func() {
-											a.waiting.Set(false)
-											a.histories.Update(func(h []agent.History) []agent.History {
-												newH := make([]agent.History, len(h), len(h)+2)
-												copy(newH, h)
-												newH = append(newH, agent.History{
-													ID:      uuid.New(),
-													Role:    "assistant",
-													Content: a.streamMessage.Peek(),
-												})
-												return newH
-											})
-											a.streamMessage.Set("")
-											a.saveHistory(false, nil)
-										})
-									}
-									return true
-								default:
-									c.Post(func() {
-										a.streamMessage.Update(func(s string) string {
-											return s + token
-										})
-									})
-								}
-								return false
-							})
-							c.Post(func() {
-								if strings.TrimSpace(a.streamMessage.Peek()) != "" {
-									a.waiting.Set(false)
-									a.histories.Update(func(h []agent.History) []agent.History {
-										newH := make([]agent.History, len(h), len(h)+2)
-										copy(newH, h)
-										newH = append(newH, agent.History{
-											ID:      uuid.New(),
-											Role:    "assistant",
-											Content: a.streamMessage.Peek(),
-										})
-										return newH
-									})
-									a.streamMessage.Set("")
-									a.saveHistory(false, nil)
-								}
-							})
-						}()
+						go a.Chat(c, input)
 					})
 				})
 				ui.Show(a.waiting, func() {
@@ -591,5 +543,84 @@ func (a *app) saveHistory(delete bool, id *uuid.UUID) {
 	_, err = f.Write(data)
 	if err != nil {
 		log.Fatal(err)
+	}
+}
+
+func (a *app) Chat(c *ui.Context, input []byte) {
+	toolCalled, outputs := a.agent.Chat(string(input), func(token string) bool {
+		select {
+		case <-a.stopChan:
+			if strings.TrimSpace(a.streamMessage.Peek()) != "" {
+				c.Post(func() {
+					a.waiting.Set(false)
+					a.histories.Update(func(h []agent.History) []agent.History {
+						newH := make([]agent.History, len(h), len(h)+2)
+						copy(newH, h)
+						newH = append(newH, agent.History{
+							ID:      uuid.New(),
+							Role:    "assistant",
+							Content: a.streamMessage.Peek(),
+						})
+						return newH
+					})
+					a.streamMessage.Set("")
+					a.saveHistory(false, nil)
+				})
+			}
+			return true
+		default:
+			c.Post(func() {
+				a.streamMessage.Update(func(s string) string {
+					return s + token
+				})
+			})
+		}
+		return false
+	})
+	c.Post(func() {
+		if strings.TrimSpace(a.streamMessage.Peek()) != "" {
+			a.histories.Update(func(h []agent.History) []agent.History {
+				newH := make([]agent.History, len(h), len(h)+2)
+				copy(newH, h)
+				newH = append(newH, agent.History{
+					ID:      uuid.New(),
+					Role:    "assistant",
+					Content: a.streamMessage.Peek(),
+				})
+				return newH
+			})
+			a.streamMessage.Set("")
+			a.saveHistory(false, nil)
+		}
+	})
+
+	if toolCalled {
+		var historyOutputs []agent.History
+		for _, v := range outputs {
+			if strings.TrimSpace(v) != "" {
+				historyOutputs = append(historyOutputs, agent.History{
+					ID:      uuid.New(),
+					Role:    "tool",
+					Content: "工具执行结果:" + v,
+				})
+			}
+		}
+		c.Post(func() {
+			a.histories.Update(func(h []agent.History) []agent.History {
+				newH := make([]agent.History, len(h), len(h)+len(outputs))
+				copy(newH, h)
+				newH = append(newH, historyOutputs...)
+
+				return newH
+			})
+
+			a.saveHistory(false, nil)
+			data, err := json.Marshal(a.histories.Peek())
+			if err == nil {
+				go a.Chat(c, data)
+			}
+		})
+	} else {
+		a.waiting.Set(false)
 	}
 }
