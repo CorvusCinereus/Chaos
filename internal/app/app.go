@@ -8,7 +8,6 @@ import (
 	"os"
 	"slices"
 	"strings"
-	"time"
 	"uuid"
 
 	"github.com/egoist/mygo"
@@ -45,10 +44,13 @@ type app struct {
 	}
 
 	stopChan chan struct{}
+
+	agent *agent.Agent
 }
 
 func newApp() *app {
 	var modelConfig agent.ModelConfig
+	var agent_ *agent.Agent
 	dir, err := mygo.App.Path(mygo.PathUserData)
 	if err != nil {
 		panic(err)
@@ -58,7 +60,11 @@ func newApp() *app {
 		err = json.Unmarshal(data, &modelConfig)
 		if err != nil {
 			log.Fatal(err)
+		} else {
+			agent_ = agent.NewAgent(modelConfig)
 		}
+	} else {
+		agent_ = nil
 	}
 
 	var historiesWithID []struct {
@@ -97,11 +103,17 @@ func newApp() *app {
 		apiKey:        ui.NewSignal(modelConfig.ApiKey),
 		model:         ui.NewSignal(modelConfig.Model),
 
-		sessions:  ui.NewSignalFunc(sessions, slices.Equal),
-		histories: ui.NewSignalFunc([]agent.History{}, slices.Equal),
+		sessions: ui.NewSignalFunc(sessions, slices.Equal),
+		histories: ui.NewSignalFunc([]agent.History{{
+			ID:      uuid.New(),
+			Role:    "system",
+			Content: agent.Prompt,
+		}}, slices.Equal),
 
 		modelConfig:     modelConfig,
 		historiesWithID: historiesWithID,
+
+		agent: agent_,
 	}
 }
 
@@ -122,7 +134,11 @@ func (a *app) view() {
 				ui.SidebarSection("", nil, func() {
 					ui.SidebarItem("new_chat", newChatSVG, "新建对话").OnClick(func() {
 						a.page.Set("new_chat")
-						a.histories.Set([]agent.History{})
+						a.histories.Set([]agent.History{{
+							ID:      uuid.New(),
+							Role:    "system",
+							Content: agent.Prompt,
+						}})
 						a.userInput.Set("")
 					})
 					ui.SidebarItem("setting", settingSVG, "设置")
@@ -167,7 +183,11 @@ func (a *app) view() {
 
 									a.saveSessions()
 									if a.page.Peek() == session.ID.String() {
-										a.histories.Set([]agent.History{})
+										a.histories.Set([]agent.History{{
+											ID:      uuid.New(),
+											Role:    "system",
+											Content: agent.Prompt,
+										}})
 									}
 									a.saveHistory(true, &session.ID)
 								})
@@ -236,12 +256,12 @@ func (a *app) chatPage() {
 	theme := ui.Current().Theme()
 
 	ui.Column().Style(s.Of(s.Size(s.Fill), s.Padding(10), s.Gap(10))).Children(func() {
-		ui.ScrollView().Style(s.Of(s.Height(s.Fill), s.Gap(10))).Children(func() {
+		ui.ScrollView().FollowEnd().Style(s.Of(s.Height(s.Fill), s.Gap(10))).Children(func() {
 			ui.For(a.histories, func(history agent.History) uuid.UUID { return history.ID }, func(history agent.History) {
 				if history.Role == "user" {
 					ui.Row().Children(func() {
 						ui.Text(history.Content).Style(userBubble)
-					}).Style(s.Of(s.Width(s.Fill), s.Justify(s.End))).Selectable()
+					}).Style(s.Of(s.Width(s.Fill), s.Justify(s.End), s.Padding(0, 15, 0, 0))).Selectable()
 				} else if history.Role == "assistant" {
 					ui.Row().Children(func() {
 						markdown.View(history.Content, &markdown.Options{}).Style(assistantBubble)
@@ -313,14 +333,18 @@ func (a *app) chatPage() {
 							})
 							return newH
 						})
+
 						a.userInput.Set("")
 						a.saveHistory(false, nil)
 						a.waiting.Set(true)
 						c := ui.Current()
 						stopChan := make(chan struct{})
 						a.stopChan = stopChan
+
+						input, _ := json.Marshal(a.histories.Peek())
+
 						go func() {
-							for i := 0; i < 10; i++ {
+							a.agent.Chat(string(input), func(token string) bool {
 								select {
 								case <-stopChan:
 									if strings.TrimSpace(a.streamMessage.Peek()) != "" {
@@ -340,15 +364,16 @@ func (a *app) chatPage() {
 											a.saveHistory(false, nil)
 										})
 									}
-									return
-								case <-time.After(time.Second / 2):
-								}
-								c.Post(func() {
-									a.streamMessage.Update(func(s string) string {
-										return s + fmt.Sprintf("%d", i)
+									return true
+								default:
+									c.Post(func() {
+										a.streamMessage.Update(func(s string) string {
+											return s + token
+										})
 									})
-								})
-							}
+								}
+								return false
+							})
 							c.Post(func() {
 								if strings.TrimSpace(a.streamMessage.Peek()) != "" {
 									a.waiting.Set(false)
@@ -476,6 +501,7 @@ func (a *app) settingPage() {
 						log.Fatal(err)
 					}
 					a.modelConfig = config
+					a.agent = agent.NewAgent(config)
 					saveDisable.Set(true)
 				})
 			})
