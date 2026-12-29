@@ -2,7 +2,9 @@ package app
 
 import (
 	"embed"
+	"fmt"
 	"io/fs"
+	"math/rand/v2"
 
 	"github.com/egoist/mygo/ui"
 )
@@ -13,39 +15,51 @@ var icon, _ = ui.DecodeBitmap(iconPNG)
 
 //go:embed res/gif
 var gifsFS embed.FS
-var gifs []*ui.VideoPlayer = make([]*ui.VideoPlayer, 0, 7)
 var helloGIF *ui.VideoPlayer
-var listenGIF *ui.VideoPlayer
 
 func setupGIFs() error {
-	return fs.WalkDir(gifsFS, "res/gif", func(path string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		if !d.IsDir() {
-			data, err := fs.ReadFile(gifsFS, path)
-			if err != nil {
-				return err
-			}
-			decoder, err := ui.NewGIFDecoder(data)
-			if err != nil {
-				return err
-			}
-			p, err := ui.NewVideoPlayer(decoder)
-			if err != nil {
-				return err
-			}
-			p.SetLoop(true).SetMuted(true)
-			if d.Name() == "hello.gif" {
-				helloGIF = p
-			} else if d.Name() == "sing.gif" {
-				listenGIF = p
-			} else {
-				gifs = append(gifs, p)
-			}
-		}
-		return nil
-	})
+	data, err := gifsFS.ReadFile("res/gif/hello.gif")
+	if err != nil {
+		return err
+	}
+	decoder, err := ui.NewGIFDecoder(data)
+	if err != nil {
+		return err
+	}
+	helloGIF, err = ui.NewVideoPlayer(decoder)
+	helloGIF.SetLoop(true).SetMuted(true)
+	return nil
+}
+
+func getSingGIF() *ui.VideoPlayer {
+	data, err := gifsFS.ReadFile("res/gif/sing.gif")
+	if err != nil {
+		panic(err)
+	}
+	decoder, err := ui.NewGIFDecoder(data)
+	if err != nil {
+		panic(err)
+	}
+	gif, err := ui.NewVideoPlayer(decoder)
+	gif.SetLoop(true).SetMuted(true)
+	return gif
+}
+
+func changeGIF() *ui.VideoPlayer {
+	data, err := gifsFS.ReadFile(fmt.Sprintf("res/gif/%d.gif", rand.IntN(7)+1))
+	if err != nil {
+		panic(err)
+	}
+	decoder, err := ui.NewGIFDecoder(data)
+	if err != nil {
+		panic(err)
+	}
+	gif, err := ui.NewVideoPlayer(decoder)
+	if err != nil {
+		panic(err)
+	}
+	gif.SetLoop(true).SetMuted(true)
+	return gif
 }
 
 //go:embed res/svg

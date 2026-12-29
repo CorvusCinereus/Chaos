@@ -286,7 +286,7 @@ func (a *app) settingPage() {
 		}).Style(s.Of(s.Gap(10)))
 		ui.AccordionItem("模型", model, func() {
 			ui.Form(func() {
-				ui.Field("base url", func() { ui.TextInput(a.baseUrl).Placeholder("https://example.com/chat") })
+				ui.Field("base url", func() { ui.TextInput(a.baseUrl).Placeholder("https://example.com/chat") }).Description("需要兼容OpenAI的API")
 				ui.Field("api key", func() { ui.TextInput(a.apiKey).Password(true).Placeholder("sk-***********") }).Error(apiKeyError)
 				ui.Field("model", func() { ui.TextInput(a.model).Placeholder("模型名称") })
 			})

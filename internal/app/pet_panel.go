@@ -60,7 +60,9 @@ func (p *petPanel) view() {
 					ui.Button("停止").OnClick(func() {
 						p.playing.Set(false)
 						speaker.Clear()
-						p.pet.gif.Set(gifs[rand.IntN(7)])
+						oldGIF := p.pet.gif.Peek()
+						p.pet.gif.Set(changeGIF())
+						oldGIF.Close()
 					})
 				})
 			} else {
@@ -83,7 +85,9 @@ func (p *petPanel) view() {
 
 								p.self.Update(func() {
 									p.playing.Set(true)
-									p.pet.gif.Set(gifs[rand.IntN(7)])
+									oldGIF := p.pet.gif.Peek()
+									p.pet.gif.Set(changeGIF())
+									oldGIF.Close()
 								})
 
 								done := make(chan bool)
@@ -93,7 +97,9 @@ func (p *petPanel) view() {
 								<-done
 								p.self.Update(func() {
 									p.playing.Set(false)
-									p.pet.gif.Set(gifs[rand.IntN(7)])
+									oldGIF := p.pet.gif.Peek()
+									p.pet.gif.Set(changeGIF())
+									oldGIF.Close()
 								})
 							}
 						}()
@@ -116,7 +122,9 @@ func (p *petPanel) view() {
 
 								p.self.Update(func() {
 									p.playing.Set(true)
-									p.pet.gif.Set(gifs[rand.IntN(7)])
+									oldGIF := p.pet.gif.Peek()
+									p.pet.gif.Set(changeGIF())
+									oldGIF.Close()
 								})
 
 								done := make(chan bool)
@@ -126,7 +134,9 @@ func (p *petPanel) view() {
 								<-done
 								p.self.Update(func() {
 									p.playing.Set(false)
-									p.pet.gif.Set(gifs[rand.IntN(7)])
+									oldGIF := p.pet.gif.Peek()
+									p.pet.gif.Set(changeGIF())
+									oldGIF.Close()
 								})
 							}
 						}()
@@ -165,7 +175,9 @@ func (p *petPanel) view() {
 								p.self.Update(func() {
 									p.self.Hide()
 									p.playing.Set(true)
-									p.pet.gif.Set(listenGIF)
+									oldGIF := p.pet.gif.Peek()
+									p.pet.gif.Set(getSingGIF())
+									oldGIF.Close()
 								})
 
 								done := make(chan bool)
@@ -175,7 +187,9 @@ func (p *petPanel) view() {
 								<-done
 								p.self.Update(func() {
 									p.playing.Set(false)
-									p.pet.gif.Set(gifs[rand.IntN(7)])
+									oldGIF := p.pet.gif.Peek()
+									p.pet.gif.Set(changeGIF())
+									oldGIF.Close()
 								})
 							}
 						}()
@@ -233,7 +247,9 @@ func (p *petPanel) onStart() {
 			<-done
 			p.self.Update(func() {
 				p.playing.Set(false)
-				p.pet.gif.Set(gifs[rand.IntN(7)])
+				oldGIF := p.pet.gif.Peek()
+				p.pet.gif.Set(changeGIF())
+				oldGIF.Close()
 			})
 		}
 	}()
