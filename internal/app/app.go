@@ -2,6 +2,7 @@ package app
 
 import (
 	"chaos/internal/agent"
+	"context"
 	"encoding/json"
 	"fmt"
 	"log"
@@ -45,10 +46,13 @@ type app struct {
 
 	stopChan chan struct{}
 
-	agent *agent.Agent
+	agent        *agent.Agent
+	agentContext context.Context
+	cancelFunc   context.CancelFunc
 }
 
 func newApp() *app {
+	ctx, cancelFunc := context.WithCancel(context.Background())
 	var modelConfig agent.ModelConfig
 	var agent_ *agent.Agent
 	dir, err := mygo.App.Path(mygo.PathUserData)
@@ -61,7 +65,7 @@ func newApp() *app {
 		if err != nil {
 			log.Fatal(err)
 		} else {
-			agent_ = agent.NewAgent(modelConfig)
+			agent_ = agent.NewAgent(ctx, modelConfig)
 		}
 	} else {
 		agent_ = nil
@@ -103,17 +107,15 @@ func newApp() *app {
 		apiKey:        ui.NewSignal(modelConfig.ApiKey),
 		model:         ui.NewSignal(modelConfig.Model),
 
-		sessions: ui.NewSignalFunc(sessions, slices.Equal),
-		histories: ui.NewSignalFunc([]agent.History{{
-			ID:      uuid.New(),
-			Role:    "system",
-			Content: agent.Prompt,
-		}}, slices.Equal),
+		sessions:  ui.NewSignalFunc(sessions, slices.Equal),
+		histories: ui.NewSignalFunc([]agent.History{}, slices.Equal),
 
 		modelConfig:     modelConfig,
 		historiesWithID: historiesWithID,
 
-		agent: agent_,
+		agent:        agent_,
+		agentContext: ctx,
+		cancelFunc:   cancelFunc,
 	}
 }
 
@@ -134,11 +136,7 @@ func (a *app) view() {
 				ui.SidebarSection("", nil, func() {
 					ui.SidebarItem("new_chat", newChatSVG, "新建对话").OnClick(func() {
 						a.page.Set("new_chat")
-						a.histories.Set([]agent.History{{
-							ID:      uuid.New(),
-							Role:    "system",
-							Content: agent.Prompt,
-						}})
+						a.histories.Set([]agent.History{})
 						a.userInput.Set("")
 					})
 					ui.SidebarItem("setting", settingSVG, "设置")
@@ -183,11 +181,7 @@ func (a *app) view() {
 
 									a.saveSessions()
 									if a.page.Peek() == session.ID.String() {
-										a.histories.Set([]agent.History{{
-											ID:      uuid.New(),
-											Role:    "system",
-											Content: agent.Prompt,
-										}})
+										a.histories.Set([]agent.History{})
 									}
 									a.saveHistory(true, &session.ID)
 								})
@@ -398,10 +392,15 @@ func (a *app) chatPage() {
 					ui.Button("").Style(dangerButton).Children(func() {
 						ui.Icon(stopSVG)
 					}).OnClick(func() {
+						a.cancelFunc()
+						a.waiting.Set(false)
 						if a.stopChan != nil {
 							close(a.stopChan)
 							a.stopChan = nil
 						}
+
+						a.agentContext, a.cancelFunc = context.WithCancel(context.Background())
+						a.agent = agent.NewAgent(a.agentContext, a.modelConfig)
 					})
 				})
 			})
@@ -501,7 +500,7 @@ func (a *app) settingPage() {
 						log.Fatal(err)
 					}
 					a.modelConfig = config
-					a.agent = agent.NewAgent(config)
+					a.agent = agent.NewAgent(a.agentContext, config)
 					saveDisable.Set(true)
 				})
 			})

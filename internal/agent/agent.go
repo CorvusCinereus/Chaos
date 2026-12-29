@@ -15,8 +15,7 @@ type Agent struct {
 	model  shared.ResponsesModel
 }
 
-func NewAgent(config ModelConfig) *Agent {
-	ctx := context.Background()
+func NewAgent(ctx context.Context, config ModelConfig) *Agent {
 	client := openai.NewClient(
 		option.WithAPIKey(config.ApiKey),
 		option.WithBaseURL(config.BaseUrl),
@@ -30,8 +29,14 @@ func NewAgent(config ModelConfig) *Agent {
 
 func (a *Agent) Chat(userInput string, update func(token string) bool) {
 	stream := a.client.Responses.NewStreaming(a.ctx, responses.ResponseNewParams{
-		Input: responses.ResponseNewParamsInputUnion{OfString: openai.String(userInput)},
-		Model: a.model,
+		Input:        responses.ResponseNewParamsInputUnion{OfString: openai.String(userInput)},
+		Model:        a.model,
+		Instructions: openai.String(Prompt),
+		Tools: []responses.ToolUnionParam{
+			{OfWebSearch: &responses.WebSearchToolParam{
+				Type: "web_search",
+			}},
+		},
 	})
 	defer func() { _ = stream.Close() }()
 
