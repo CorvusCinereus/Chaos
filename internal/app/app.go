@@ -300,8 +300,8 @@ func (a *app) chatPage() {
 					}).OnClick(func() {
 						if a.page.Peek() == "new_chat" {
 							var newName string
-							if len(a.userInput.Peek()) > 10 {
-								newName = a.userInput.Peek()[:10]
+							if runeInput := []rune(a.userInput.Peek()); len(runeInput) > 8 {
+								newName = string(runeInput[:8])
 							} else {
 								newName = a.userInput.Peek()
 							}
