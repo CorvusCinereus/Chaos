@@ -17,7 +17,6 @@ import (
 	"github.com/gopxl/beep/v2/speaker"
 	"github.com/gopxl/beep/v2/vorbis"
 	"github.com/gopxl/beep/v2/wav"
-	"github.com/ncruces/zenity"
 )
 
 type petPanel struct {
@@ -75,7 +74,7 @@ func (p *petPanel) view() {
 								var streamer beep.Streamer
 								streamer, format, err := vorbis.Decode(reader)
 								if err != nil {
-									zenity.Error(err.Error(), zenity.Title("Error"), zenity.ErrorIcon)
+									mygo.Dialog.Error("Error", err.Error())
 									return
 								}
 								if format != p.audioFormat {
@@ -112,7 +111,7 @@ func (p *petPanel) view() {
 								var streamer beep.Streamer
 								streamer, format, err := vorbis.Decode(reader)
 								if err != nil {
-									zenity.Error(err.Error(), zenity.Title("Error"), zenity.ErrorIcon)
+									mygo.Dialog.Error("Error", err.Error())
 									return
 								}
 								if format != p.audioFormat {
@@ -143,11 +142,16 @@ func (p *petPanel) view() {
 					})
 					ui.Button("听歌").OnClick(func() {
 						go func() {
-							file, err := zenity.SelectFile(zenity.Filename(""), zenity.FileFilter{Name: "音乐文件", Patterns: []string{"*.mp3", "*.ogg", "*.wav", "*.flac"}, CaseFold: true})
-							if err == nil {
+							files, err := mygo.Dialog.Open(mygo.OpenDialogOptions{
+								Title:    "选择音乐文件",
+								Filters:  []mygo.FileFilter{{Name: "Musics", Extensions: []string{"wav", "mp3", "flac", "ogg"}}},
+								Multiple: false,
+							})
+							if err == nil && len(files) > 0 {
+								file := files[0]
 								f, err := os.Open(file)
 								if err != nil {
-									zenity.Error(err.Error(), zenity.Title("Error"), zenity.ErrorIcon)
+									mygo.Dialog.Error("Error", err.Error())
 									return
 								}
 								defer f.Close()
@@ -164,7 +168,7 @@ func (p *petPanel) view() {
 									streamer, format, err = vorbis.Decode(f)
 								}
 								if err != nil {
-									zenity.Error(err.Error(), zenity.Title("Error"), zenity.ErrorIcon)
+									mygo.Dialog.Error("Error", err.Error())
 									return
 								}
 								defer speaker.Clear()
@@ -233,7 +237,7 @@ func (p *petPanel) onStart() {
 			reader := io.NopCloser(bytes.NewReader(data))
 			streamer, format, err := vorbis.Decode(reader)
 			if err != nil {
-				zenity.Error(err.Error(), zenity.Title("Error"), zenity.ErrorIcon)
+				mygo.Dialog.Error("Error", err.Error())
 				return
 			}
 			speaker.Init(format.SampleRate, format.SampleRate.N(time.Second/10))

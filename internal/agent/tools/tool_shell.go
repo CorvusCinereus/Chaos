@@ -7,7 +7,7 @@ import (
 	"runtime"
 	"time"
 
-	"github.com/ncruces/zenity"
+	"github.com/egoist/mygo"
 	"github.com/openai/openai-go/v4/responses"
 )
 
@@ -44,8 +44,13 @@ func Execute(ctx context.Context, args ShellArgs, workSpace string, permission s
 	}
 
 	if permission == "询问" {
-		err := zenity.Question(fmt.Sprintf("是否允许运行命令:\n%s", args.Command))
-		if err != nil {
+		res, err := mygo.Dialog.Message(mygo.MessageOptions{
+			Type:    mygo.MessageInfo,
+			Title:   "询问",
+			Detail:  fmt.Sprintf("是否允许运行命令:\n%s", args.Command),
+			Buttons: []string{"拒绝", "允许"},
+		})
+		if err != nil || res.Button == 0 {
 			return "用户拒绝了操作"
 		}
 	}

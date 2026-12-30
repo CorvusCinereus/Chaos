@@ -16,7 +16,6 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/markdown"
 	"github.com/gopxl/beep/v2/speaker"
-	"github.com/ncruces/zenity"
 )
 
 type app struct {
@@ -314,8 +313,13 @@ func (a *app) chatPage() {
 			ui.Row().Style(s.Of(s.Justify(s.SpaceBetween))).Children(func() {
 				ui.Row().Children(func() {
 					ui.Button(a.workSpace).Style(s.Of(s.Background(s.Transparent), s.BorderWidth(0))).OnClick(func() {
-						dir, err := zenity.SelectFile(zenity.Filename(""), zenity.Directory())
-						if err == nil {
+						dirs, err := mygo.Dialog.Open(mygo.OpenDialogOptions{
+							Title:     "选择工作目录",
+							Directory: true,
+							Multiple:  false,
+						})
+						if err == nil && len(dirs) > 0 {
+							dir := dirs[0]
 							a.workSpace.Set(dir)
 							a.agentConfig.WorkSpace = dir
 						}

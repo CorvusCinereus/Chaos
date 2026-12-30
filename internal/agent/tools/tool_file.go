@@ -7,7 +7,7 @@ import (
 	"path"
 	"strings"
 
-	"github.com/ncruces/zenity"
+	"github.com/egoist/mygo"
 	"github.com/openai/openai-go/v4/responses"
 )
 
@@ -76,8 +76,13 @@ func ReadFile(args ReadFileArgs, workSpace string, permission string) string {
 		file = path.Join(workSpace, file)
 	}
 	if permission == "询问" {
-		err := zenity.Question(fmt.Sprintf("是否允许读取文件:\n%s", file))
-		if err != nil {
+		res, err := mygo.Dialog.Message(mygo.MessageOptions{
+			Type:    mygo.MessageInfo,
+			Title:   "询问",
+			Detail:  fmt.Sprintf("是否允许读取文件:\n%s", file),
+			Buttons: []string{"拒绝", "允许"},
+		})
+		if err != nil || res.Button == 0 {
 			return "用户拒绝了操作"
 		}
 	}
@@ -117,8 +122,13 @@ func WriteFile(args WriteFileArgs, workSpace string, permission string) string {
 		file = path.Join(workSpace, file)
 	}
 	if permission == "询问" {
-		err := zenity.Question(fmt.Sprintf("是否允许写入文件:\n%s", file))
-		if err != nil {
+		res, err := mygo.Dialog.Message(mygo.MessageOptions{
+			Type:    mygo.MessageInfo,
+			Title:   "询问",
+			Detail:  fmt.Sprintf("是否允许写入文件:\n%s", file),
+			Buttons: []string{"拒绝", "允许"},
+		})
+		if err != nil || res.Button == 0 {
 			return "用户拒绝了操作"
 		}
 	}
