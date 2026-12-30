@@ -81,7 +81,7 @@ func (a *Agent) Chat(userInput string, update func(token string) bool, config Ag
 				Query string `json:"query"`
 			}
 			_ = json.Unmarshal([]byte(call.Arguments), &args)
-			output = tools.SearchWeb(a.ctx, args.Query)
+			output = tools.SearchWeb(a.ctx, args.Query, config.Permission)
 		case "run_shell":
 			var args tools.ShellArgs
 			args.TimeoutSeconds = 20

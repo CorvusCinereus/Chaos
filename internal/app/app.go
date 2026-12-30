@@ -503,6 +503,7 @@ func (a *app) settingPage() {
 			ui.Switch(showPet, "显示桌宠").Disabled(a.petDestroyed).OnClick(func() {
 				if a.pet.IsVisible() {
 					a.pet.Hide()
+					a.panel.self.Hide()
 					showPet.Set(false)
 					a.panel.playing.Set(false)
 					speaker.Clear()
