@@ -34,7 +34,7 @@ func (a *Agent) Chat(userInput string, update func(token string) bool, config Ag
 		Input:        responses.ResponseNewParamsInputUnion{OfString: openai.String(userInput)},
 		Model:        a.model,
 		Instructions: openai.String(Prompt),
-		Tools:        []responses.ToolUnionParam{tools.WebSearchTool, tools.ShellTool},
+		Tools:        []responses.ToolUnionParam{tools.WebSearchTool, tools.ShellTool, tools.ReadFileTool, tools.WriteFileTool},
 	})
 	defer func() { _ = stream.Close() }()
 
@@ -87,6 +87,16 @@ func (a *Agent) Chat(userInput string, update func(token string) bool, config Ag
 			args.TimeoutSeconds = 20
 			_ = json.Unmarshal([]byte(call.Arguments), &args)
 			output = tools.Execute(a.ctx, args, config.WorkSpace, config.Permission)
+		case "read_file":
+			var args tools.ReadFileArgs
+			args.Length = -1
+			args.Offset = 0
+			_ = json.Unmarshal([]byte(call.Arguments), &args)
+			output = tools.ReadFile(args, config.WorkSpace, config.Permission)
+		case "write_file":
+			var args tools.WriteFileArgs
+			_ = json.Unmarshal([]byte(call.Arguments), &args)
+			output = tools.WriteFile(args, config.WorkSpace, config.Permission)
 		}
 
 		toolOutputs = append(toolOutputs, output)

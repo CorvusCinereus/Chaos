@@ -60,6 +60,7 @@ func Execute(ctx context.Context, args ShellArgs, workSpace string, permission s
 	case "windows":
 		cmd = exec.CommandContext(ctx, "cmd", "/C", args.Command)
 	}
+	cmd.Dir = workSpace
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		return err.Error()
