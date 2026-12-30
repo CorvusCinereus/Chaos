@@ -219,6 +219,7 @@ func (p *petPanel) view() {
 		})
 		ui.Button("退出桌宠").Style(dangerButton).OnClick(func() {
 			p.app.petDestroyed.Set(true)
+			speaker.Clear()
 			p.petWindow.Close()
 			p.self.Close()
 		})

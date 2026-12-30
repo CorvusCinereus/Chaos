@@ -128,7 +128,10 @@ func (a *app) view() {
 	newSessionName := ui.NewSignal("")
 	var newSessionID uuid.UUID
 
-	ui.Watch(a.page.Get, func(text, _ string) {
+	ui.Watch(a.page.Get, func(text, prev string) {
+		if prev == "new_chat" && text != "new_chat" {
+			return
+		}
 		a.stopChat()
 	})
 
@@ -199,6 +202,7 @@ func (a *app) view() {
 									a.saveSessions()
 									if a.page.Peek() == session.ID.String() {
 										a.histories.Set([]agent.History{})
+										a.page.Set("new_chat")
 									}
 									a.saveHistory(true, &session.ID)
 								})
@@ -281,6 +285,10 @@ func (a *app) chatPage() {
 					ui.Row().Children(func() {
 						markdown.View(history.Content, &markdown.Options{}).Style(assistantBubble)
 					}).Style(s.Of(s.Width(s.Fill), s.Justify(s.Start))).Selectable()
+				} else {
+					ui.Row().Children(func() {
+						ui.Text("调用工具...").Style(assistantBubble)
+					}).Style(s.Of(s.Width(s.Fill), s.Justify(s.Start))).Selectable()
 				}
 			}).Style(s.Of(s.Gap(10)))
 			ui.Show(a.waiting, func() {
@@ -328,7 +336,7 @@ func (a *app) chatPage() {
 						a.streamMessage.Set("")
 						if a.page.Peek() == "new_chat" {
 							var newName string
-							if runeInput := []rune(a.userInput.Peek()); len(runeInput) > 8 {
+							if runeInput := []rune(a.userInput.Peek()); len(runeInput) > 10 {
 								newName = string(runeInput[:8])
 							} else {
 								newName = a.userInput.Peek()
