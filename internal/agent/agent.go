@@ -29,7 +29,7 @@ func NewAgent(ctx context.Context, config ModelConfig) *Agent {
 	}
 }
 
-func (a *Agent) Chat(userInput string, update func(token string) bool) (bool, []string) {
+func (a *Agent) Chat(userInput string, update func(token string) bool, config AgentConfig) (bool, []string) {
 	stream := a.client.Responses.NewStreaming(a.ctx, responses.ResponseNewParams{
 		Input:        responses.ResponseNewParamsInputUnion{OfString: openai.String(userInput)},
 		Model:        a.model,

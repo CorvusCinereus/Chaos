@@ -26,10 +26,10 @@ type app struct {
 
 	page          *ui.Signal[string]
 	userInput     *ui.Signal[string]
-	workSpace     *ui.Signal[string]
 	baseUrl       *ui.Signal[string]
 	apiKey        *ui.Signal[string]
 	model         *ui.Signal[string]
+	workSpace     *ui.Signal[string]
 	sessions      *ui.Signal[[]agent.Session]
 	histories     *ui.Signal[[]agent.History]
 	waiting       *ui.Signal[bool]
@@ -38,10 +38,12 @@ type app struct {
 	permission    *ui.Signal[string]
 
 	modelConfig agent.ModelConfig
+	agentConfig agent.AgentConfig
 
 	historiesWithID []struct {
-		SessionID uuid.UUID       `json:"session_id"`
-		Histories []agent.History `json:"histories"`
+		SessionID   uuid.UUID         `json:"session_id"`
+		Histories   []agent.History   `json:"histories"`
+		AgentConfig agent.AgentConfig `json:"agent"`
 	}
 
 	stopChan chan struct{}
@@ -72,8 +74,9 @@ func newApp() *app {
 	}
 
 	var historiesWithID []struct {
-		SessionID uuid.UUID       `json:"session_id"`
-		Histories []agent.History `json:"histories"`
+		SessionID   uuid.UUID         `json:"session_id"`
+		Histories   []agent.History   `json:"histories"`
+		AgentConfig agent.AgentConfig `json:"agent"`
 	}
 	data, err = os.ReadFile(fmt.Sprintf("%s/histories.json", dir))
 	if err == nil {
@@ -98,11 +101,11 @@ func newApp() *app {
 		panel:         nil,
 		page:          ui.NewSignal("new_chat"),
 		userInput:     ui.NewSignal(""),
-		workSpace:     ui.NewSignal("无工作目录"),
 		waiting:       ui.NewSignal(false),
 		streamMessage: ui.NewSignal(""),
 		petDestroyed:  ui.NewSignal(false),
-		permission:    ui.NewSignal("自动"),
+		permission:    ui.NewSignal("信任"),
+		workSpace:     ui.NewSignal("未选择工作目录"),
 		baseUrl:       ui.NewSignal(modelConfig.BaseUrl),
 		apiKey:        ui.NewSignal(modelConfig.ApiKey),
 		model:         ui.NewSignal(modelConfig.Model),
@@ -125,6 +128,10 @@ func (a *app) view() {
 	newSessionName := ui.NewSignal("")
 	var newSessionID uuid.UUID
 
+	ui.Watch(a.page.Get, func(text, _ string) {
+		a.stopChat()
+	})
+
 	ui.Column().Style(page).Children(func() {
 		ui.Row().Style(titlebar).DragWindow().Children(func() {
 			ui.Image(icon).Style(s.Of(s.Height(25), s.Width(25)))
@@ -138,6 +145,13 @@ func (a *app) view() {
 						a.page.Set("new_chat")
 						a.histories.Set([]agent.History{})
 						a.userInput.Set("")
+
+						a.workSpace.Set("未选择工作目录")
+						a.permission.Set("信任")
+						a.agentConfig = agent.AgentConfig{
+							WorkSpace:  "未选择工作目录",
+							Permission: "信任",
+						}
 					})
 					ui.SidebarItem("setting", settingSVG, "设置")
 				})
@@ -152,6 +166,9 @@ func (a *app) view() {
 								a.histories.Set(func() []agent.History {
 									for _, v := range a.historiesWithID {
 										if v.SessionID == session.ID {
+											a.agentConfig = v.AgentConfig
+											a.workSpace.Set(a.agentConfig.WorkSpace)
+											a.permission.Set(a.agentConfig.Permission)
 											return v.Histories
 										}
 									}
@@ -249,6 +266,10 @@ func (a *app) view() {
 func (a *app) chatPage() {
 	theme := ui.Current().Theme()
 
+	ui.Watch(a.permission.Get, func(text, _ string) {
+		a.agentConfig.Permission = a.permission.Peek()
+	})
+
 	ui.Column().Style(s.Of(s.Size(s.Fill), s.Padding(10), s.Gap(10))).Children(func() {
 		ui.ScrollView().FollowEnd().Style(s.Of(s.Height(s.Fill), s.Gap(10))).Children(func() {
 			ui.List(a.histories, func(history agent.History) uuid.UUID { return history.ID }, func(history agent.History, r ui.ListRow) {
@@ -264,7 +285,12 @@ func (a *app) chatPage() {
 			}).Style(s.Of(s.Gap(10)))
 			ui.Show(a.waiting, func() {
 				ui.Row().Style(s.Of(s.Justify(s.Start), s.Width(s.Fill))).Children(func() {
-					markdown.Stream(a.streamMessage, func() bool { return !a.waiting.Get() }, &markdown.Options{}).Style(assistantBubble)
+					ui.Column().Children(func() {
+						ui.Show(func() bool { return a.streamMessage.Get() == "" }, func() {
+							ui.Spinner()
+						})
+						markdown.Stream(a.streamMessage, func() bool { return !a.waiting.Get() }, &markdown.Options{})
+					}).Style(assistantBubble)
 				})
 			})
 		})
@@ -283,13 +309,14 @@ func (a *app) chatPage() {
 						dir, err := zenity.SelectFile(zenity.Filename(""), zenity.Directory())
 						if err == nil {
 							a.workSpace.Set(dir)
+							a.agentConfig.WorkSpace = dir
 						}
 					})
-					ui.Select(a.permission, []string{"询问", "自动"}).Tooltip(func() string {
+					ui.Select(a.permission, []string{"询问", "信任"}).Tooltip(func() string {
 						if a.permission.Get() == "询问" {
 							return "所有操作执行前都会询问"
-						} else if a.permission.Get() == "自动" {
-							return "在工作目录内的操作不会询问"
+						} else if a.permission.Get() == "信任" {
+							return "所有操作将不会询问"
 						}
 						return ""
 					}).Style(s.Of(s.Background(s.Transparent), s.BorderWidth(0)))
@@ -298,6 +325,7 @@ func (a *app) chatPage() {
 					ui.PrimaryButton("").Disabled(func() bool { return strings.TrimSpace(a.userInput.Get()) == "" }).Label("Send").Children(func() {
 						ui.Icon(sendSVG)
 					}).OnClick(func() {
+						a.streamMessage.Set("")
 						if a.page.Peek() == "new_chat" {
 							var newName string
 							if runeInput := []rune(a.userInput.Peek()); len(runeInput) > 8 {
@@ -315,6 +343,11 @@ func (a *app) chatPage() {
 							a.page.Set(newID.String())
 							a.streamMessage.Set("")
 
+							a.agentConfig = agent.AgentConfig{
+								WorkSpace:  a.workSpace.Peek(),
+								Permission: a.permission.Peek(),
+							}
+
 							a.saveSessions()
 						}
 						a.histories.Update(func(h []agent.History) []agent.History {
@@ -329,7 +362,11 @@ func (a *app) chatPage() {
 						})
 
 						a.userInput.Set("")
-						a.saveHistory(false, nil)
+						id, err := uuid.Parse(a.page.Peek())
+						if err == nil {
+							a.saveHistory(false, &id)
+						}
+
 						a.waiting.Set(true)
 						stopChan := make(chan struct{})
 						a.stopChan = stopChan
@@ -337,23 +374,16 @@ func (a *app) chatPage() {
 						input, _ := json.Marshal(a.histories.Peek())
 						c := ui.Current()
 
-						go a.Chat(c, input)
+						if err == nil {
+							config := a.agentConfig
+							go a.Chat(c, input, id, config)
+						}
 					})
 				})
 				ui.Show(a.waiting, func() {
 					ui.Button("").Style(dangerButton).Children(func() {
 						ui.Icon(stopSVG)
-					}).OnClick(func() {
-						a.cancelFunc()
-						a.waiting.Set(false)
-						if a.stopChan != nil {
-							close(a.stopChan)
-							a.stopChan = nil
-						}
-
-						a.agentContext, a.cancelFunc = context.WithCancel(context.Background())
-						a.agent = agent.NewAgent(a.agentContext, a.modelConfig)
-					})
+					}).OnClick(a.stopChat)
 				})
 			})
 		})
@@ -509,17 +539,20 @@ func (a *app) saveHistory(delete bool, id *uuid.UUID) {
 		for i := range a.historiesWithID {
 			if a.historiesWithID[i].SessionID.String() == a.page.Peek() {
 				a.historiesWithID[i].Histories = a.histories.Peek()
+				a.historiesWithID[i].AgentConfig = a.agentConfig
 				has = true
 				break
 			}
 		}
 		if !has {
 			a.historiesWithID = append(a.historiesWithID, struct {
-				SessionID uuid.UUID       "json:\"session_id\""
-				Histories []agent.History "json:\"histories\""
+				SessionID   uuid.UUID         `json:"session_id"`
+				Histories   []agent.History   `json:"histories"`
+				AgentConfig agent.AgentConfig `json:"agent"`
 			}{
-				SessionID: uuid.MustParse(a.page.Peek()),
-				Histories: a.histories.Peek(),
+				SessionID:   *id,
+				Histories:   a.histories.Peek(),
+				AgentConfig: a.agentConfig,
 			})
 		}
 	}
@@ -546,7 +579,7 @@ func (a *app) saveHistory(delete bool, id *uuid.UUID) {
 	}
 }
 
-func (a *app) Chat(c *ui.Context, input []byte) {
+func (a *app) Chat(c *ui.Context, input []byte, id uuid.UUID, agentConfig agent.AgentConfig) {
 	toolCalled, outputs := a.agent.Chat(string(input), func(token string) bool {
 		select {
 		case <-a.stopChan:
@@ -564,7 +597,7 @@ func (a *app) Chat(c *ui.Context, input []byte) {
 						return newH
 					})
 					a.streamMessage.Set("")
-					a.saveHistory(false, nil)
+					a.saveHistory(false, &id)
 				})
 			}
 			return true
@@ -576,7 +609,7 @@ func (a *app) Chat(c *ui.Context, input []byte) {
 			})
 		}
 		return false
-	})
+	}, agentConfig)
 	c.Post(func() {
 		if strings.TrimSpace(a.streamMessage.Peek()) != "" {
 			a.histories.Update(func(h []agent.History) []agent.History {
@@ -590,7 +623,7 @@ func (a *app) Chat(c *ui.Context, input []byte) {
 				return newH
 			})
 			a.streamMessage.Set("")
-			a.saveHistory(false, nil)
+			a.saveHistory(false, &id)
 		}
 	})
 
@@ -614,10 +647,10 @@ func (a *app) Chat(c *ui.Context, input []byte) {
 				return newH
 			})
 
-			a.saveHistory(false, nil)
+			a.saveHistory(false, &id)
 			data, err := json.Marshal(a.histories.Peek())
 			if err == nil {
-				go a.Chat(c, data)
+				go a.Chat(c, data, id, agentConfig)
 			}
 		})
 	} else {
@@ -625,4 +658,16 @@ func (a *app) Chat(c *ui.Context, input []byte) {
 			a.waiting.Set(false)
 		})
 	}
+}
+
+func (a *app) stopChat() {
+	a.cancelFunc()
+	a.waiting.Set(false)
+	if a.stopChan != nil {
+		close(a.stopChan)
+		a.stopChan = nil
+	}
+
+	a.agentContext, a.cancelFunc = context.WithCancel(context.Background())
+	a.agent = agent.NewAgent(a.agentContext, a.modelConfig)
 }

@@ -18,3 +18,8 @@ type Session struct {
 	ID   uuid.UUID `json:"id"`
 	Name string    `json:"name"`
 }
+
+type AgentConfig struct {
+	Permission string `json:"permission"`
+	WorkSpace  string `json:"workspace"`
+}
