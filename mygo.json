@@ -2,6 +2,7 @@
   "name": "Chaos",
   "identifier": "com.corvuscinereus.chaos",
   "version": "0.1.1",
+  "license": "GPL-3.0-only",
   "out": "build",
   "ios": { "minimumSystemVersion": "17.0" },
   "android": { "minSdk": 26 }
