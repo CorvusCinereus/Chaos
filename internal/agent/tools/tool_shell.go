@@ -24,7 +24,7 @@ var ShellTool = responses.ToolParamOfFunctionWithDescription(
 			"timeout_seconds": map[string]any{
 				"type":        "integer",
 				"minimum":     1,
-				"description": "可选超时秒数，默认 20，-1表示强制等待执行完成",
+				"description": "可选超时秒数，默认 20",
 			},
 		},
 		"required":             []string{"command"},
@@ -64,7 +64,6 @@ func Execute(ctx context.Context, args ShellArgs, workSpace string, permission s
 	if err != nil {
 		return err.Error()
 	} else {
-		fmt.Println(string(out))
 		return string(out)
 	}
 }
